@@ -11,6 +11,7 @@
 <body>
 <header class="leiste">
   <a class="marke" href="{{ url_for('web.uebersicht') }}">Server-Verwaltung</a>
+  {% if im_assistent() %}<a class="assistent-link" href="{{ url_for('web.assistent', seite='start') }}">⚙ Einrichtung</a>{% endif %}
   {% if angemeldet() %}
   <nav>
     <a href="{{ url_for('web.uebersicht') }}">Übersicht</a>

@@ -34,7 +34,7 @@
     <td>{{ x.bh.letztes_update|datum or '–' }}
         {% if x.update_dienst.ergebnis == 'fehlgeschlagen' %}<br><span class="schlecht">letzter Versuch fehlgeschlagen</span>{% endif %}</td>
     <td>{% if x.bh.letzte_sicherung %}{{ x.bh.letzte_sicherung|relativ }}{% else %}<span class="schlecht">keine</span>{% endif %}</td>
-    <td class="nowrap">{{ balken(x.cpu, 90) }}</td>
+    <td class="nowrap">{{ balken(x.cpu, 90) }}{% if x.sparkline %}<br><a href="{{ url_for('web.server_detail', server_id=x.s.id) }}#verlauf">{{ x.sparkline|safe }}</a>{% endif %}</td>
     <td class="nowrap">{{ balken(x.ram, 90) }}</td>
     <td class="nowrap">{{ balken(x.platte, x.platte_grenze) }}</td>
     <td class="nowrap">{{ x.netz_rx|rate }} / {{ x.netz_tx|rate }}</td>
@@ -51,6 +51,6 @@
 </table>
 </div>
 <p class="leise">Die Seite aktualisiert sich jede Minute. Verlauf von CPU, Arbeitsspeicher, Festplatte und Netzwerk:
-  {% if BESZEL_URL %}<a href="{{ BESZEL_URL }}" target="_blank" rel="noopener">Beszel öffnen ↗</a>{% else %}Beszel ist nicht eingerichtet.{% endif %}</p>
+  auf den Servernamen klicken.{% if BESZEL_URL %} Zusätzliche Detail-Diagramme: <a href="{{ BESZEL_URL }}" target="_blank" rel="noopener">Beszel öffnen ↗</a>{% endif %}</p>
 {% endif %}
 {% endblock %}

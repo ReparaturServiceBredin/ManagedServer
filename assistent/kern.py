@@ -190,6 +190,8 @@ def plattform_einrichten(v, adresse="", warn_email="", ausgabe=None, skript_pfad
     env = v.datei_lesen(f"{ZIEL}/.env")
     zugang["hauptschluessel"] = env_lesen(env, "PLATTFORM_SCHLUESSEL")
     zugang["domain"] = env_lesen(env, "PLATTFORM_DOMAIN")
+    zugang["beszel_benutzer"] = env_lesen(env, "BESZEL_BENUTZER")
+    zugang["beszel_passwort"] = env_lesen(env, "BESZEL_PASSWORT")
     if not zugang["url"] and zugang["domain"]:
         zugang["url"] = f"https://{zugang['domain']}"
     return zugang

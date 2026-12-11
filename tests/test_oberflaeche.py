@@ -83,3 +83,12 @@ def test_server_entfernen(angemeldet, con):
     assert con.execute("SELECT aktiv FROM server").fetchone()[0] == 1
     angemeldet.post(pfad, data={"csrf": csrf(angemeldet), "knopf": "entfernen", "bestaetigung": "Kunde Müller"})
     assert con.execute("SELECT aktiv FROM server").fetchone()[0] == 0
+
+
+def test_ansicht_im_assistenten(angemeldet):
+    ua = {"User-Agent": "Mozilla/5.0 Edg/130 Server-Verwaltung-Assistent/1.0.0"}
+    assert "⚙ Einrichtung" in angemeldet.get("/", headers=ua).data.decode()
+    assert "⚙ Einrichtung" not in angemeldet.get("/").data.decode()
+    assert "Im Assistenten verbinden" in angemeldet.get("/server/neu", headers=ua).data.decode()
+    assert "wird geöffnet" in angemeldet.get("/assistent?seite=kunden", headers=ua).data.decode()
+    assert "Im Browser gibt es hier nichts" in angemeldet.get("/assistent").data.decode()

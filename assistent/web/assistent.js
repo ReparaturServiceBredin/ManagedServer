@@ -191,6 +191,7 @@ function zugangZeigen(z) {
   text($("#z-benutzer"), z.benutzer || "admin (schon vorhanden)");
   text($("#z-passwort"), z.passwort || "unverändert – wurde beim ersten Einrichten angezeigt");
   text($("#z-schluessel"), z.hauptschluessel);
+  text($("#z-beszel"), z.beszel_benutzer ? z.beszel_benutzer + "  /  " + z.beszel_passwort : "–");
   $("#z-passwort").classList.toggle("leise", !z.passwort);
   $$("#dlg-zugang [data-kopiere=z-passwort]").forEach(b => { b.hidden = !z.passwort; });
   $("#dlg-zugang").showModal();
@@ -213,7 +214,7 @@ $("#form-kunde").addEventListener("submit", e => {
     () => api().kunde_verbinden(d), () => {
       f.reset();
       meldung("✓ Kundenserver verbunden", "„" + d.name.trim() + "“ ist verbunden und erscheint in etwa einer Minute in der Übersicht der Plattform.", [
-        { text: "Plattform öffnen ↗", aktion: () => plattformOeffnen() },
+        { text: "Zur Plattform →", aktion: () => plattformOeffnen() },
         { text: "Weiteren Server verbinden", zweitrangig: true, aktion: () => f.name.focus() },
       ]);
     });
@@ -226,7 +227,7 @@ function einstellungenSenden(f, titel) {
     const pw = f.querySelector("[name=SMTP_PASSWORT]"); if (pw) pw.value = "";
     meldung("✓ Gespeichert", f.id === "form-email"
       ? "Die E-Mail-Einstellungen sind eingetragen. Mit „Test-E-Mail senden“ prüfen Sie, ob Nachrichten ankommen."
-      : "Beszel ist eingetragen. Verbinden Sie die Kundenserver unter „3 · Kundenserver“ noch einmal, damit sie in Beszel erscheinen.");
+      : "Beszel ist eingetragen. Verbinden Sie schon verbundene Kundenserver unter „3 · Kundenserver“ noch einmal, damit sie in Beszel erscheinen.");
   });
 }
 $("#form-email").addEventListener("submit", e => { e.preventDefault(); einstellungenSenden(e.target, "E-Mail-Einstellungen"); });
@@ -254,7 +255,7 @@ async function starten() {
   merk = z.merk || {};
   felderVorbelegen();
   darstellen();
-  if (!merk.plattform_url) zeigeSeite("start");
+  zeigeSeite(window.STARTSEITE || "start");
   $(merk.plattform_ip ? "#plattform_passwort" : "#plattform_ip").focus();
   window.assistentBereit = true;
 }

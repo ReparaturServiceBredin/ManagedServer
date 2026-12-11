@@ -2,6 +2,11 @@
 {% block inhalt %}
 <section class="karte schmal">
   <h1>Server hinzufügen</h1>
+  {% if im_assistent() %}
+  <p class="hinweis ok">Am einfachsten: <a class="knopf" href="{{ url_for('web.assistent', seite='kunden') }}">Im Assistenten verbinden</a>
+    – nur IP-Adresse und Passwort des Kundenservers eintragen, den Rest erledigt der Assistent.</p>
+  <p class="leise">Oder von Hand mit Einmal-Code:</p>
+  {% endif %}
   <p>Voraussetzung: Der neue Kundenserver ist mit dem Einrichtungsskript der Buchhaltung eingerichtet.</p>
   <form method="post">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">

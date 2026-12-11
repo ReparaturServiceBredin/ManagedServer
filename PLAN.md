@@ -82,14 +82,14 @@ Danach: Einrichtungsskript, GitHub Actions, EINRICHTUNG.md.
 
 ## 5. Umsetzung und Entscheidungen (Abschlussbericht)
 
-Alle drei Ausbaustufen sind umgesetzt, getestet (84 automatische Tests + Ende-zu-Ende-Test in GitHub Actions auf
+Alle drei Ausbaustufen sind umgesetzt, getestet (99 automatische Tests + Ende-zu-Ende-Test in GitHub Actions auf
 frischem Ubuntu 24.04 + Bau und Prüfung der Windows-EXE auf frischem Windows) und in [EINRICHTUNG.md](EINRICHTUNG.md) beschrieben.
 
 Selbst getroffene Entscheidungen (wo die Vorgabe offen war):
 
 | Thema | Entscheidung | Grund |
 |---|---|---|
-| Werkzeug für Auslastung/Verlauf | Beszel (Hub auf dem Plattform-Server, Agent per ausgehender WebSocket-Verbindung) | sparsam, bewährt, kein offener Port nötig |
+| Werkzeug für Auslastung/Verlauf | Verlauf (CPU, RAM, Platte, Netzwerk; Minute 3 Tage, Stunde 90 Tage) direkt in der Plattform aus den Berichten des Agenten; Beszel zusätzlich für ausführlichere Diagramme, **richtet sich selbst ein** (Konto per `USER_EMAIL`/`USER_PASSWORD`, Schlüssel und dauerhafter Universal-Token über die Beszel-API) | Wunsch: alles an einem Ort und sofort nach dem Verbinden sichtbar, ohne Handgriff in Beszel; die Daten liefert der Agent ohnehin |
 | Warnungen | alle sechs geforderten Warnungen (plus „Buchhaltung antwortet nicht“) kommen aus der Plattform, nicht aus Beszel | eine Stelle, eine E-Mail-Einstellung, deutsche Texte, Sammel-E-Mail, Entwarnung, Erinnerung, Stummschalten |
 | Grenzwerte | Platte 80 %, offline nach 5 Min., Sicherung 48 h, Zertifikat 14 Tage, > 25 Fehlanmeldungen in 24 h, Erinnerung alle 24 h | in der Oberfläche änderbar |
 | Verbindung Agent → Plattform | HTTPS-Abfrage alle 15 s (Aufträge) bzw. 60 s (Bericht) statt Dauerverbindung | einfach, robust, keine Zusatzbibliothek auf den Kundenservern |
@@ -114,9 +114,8 @@ Selbst getroffene Entscheidungen (wo die Vorgabe offen war):
 
 Offene Punkte / Grenzen:
 
-* Der Beszel-Agent wird nur installiert, wenn `BESZEL_SCHLUESSEL` und `BESZEL_TOKEN` gesetzt sind; die Beszel-Einrichtung
-  (Konto, Universal-Token) ist ein einmaliger Handgriff in der Beszel-Oberfläche. Die Bezeichnungen der Menüpunkte
-  können je nach Beszel-Version leicht abweichen.
+* Beszel richtet sich nur bei neuen Installationen selbst ein (das Konto legt Beszel beim allerersten Start an).
+  Bei einer schon von Hand eingerichteten Beszel-Installation gelten weiter `BESZEL_SCHLUESSEL`/`BESZEL_TOKEN`.
 * Die Aktion „Systemupdates“ spielt alle Updates ein (`apt upgrade`); einen Neustart löst sie nicht aus – „Neustart
   nötig“ zeigt die Übersicht.
 * Die EXE ist nicht mit einem gekauften Zertifikat signiert; Windows SmartScreen fragt beim ersten Start nach

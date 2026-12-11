@@ -7,6 +7,7 @@ from html import escape
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request, url_for)
 
 from . import agent_api, benachrichtigung, db, formate, konfig, warnungen
+from . import verlauf as verlauf_modul
 from .aktionen import AKTIONEN, STATUS_TEXT
 from .auth import anmeldung_noetig, angemeldeter_benutzer
 
@@ -63,6 +64,7 @@ def server_ansicht(con, s):
         "zert_tage": (ablauf - jetzt).days if ablauf else None,
         "zugriffe": zugriffe_summe(con, s["id"]),
         "warnungen": offene,
+        "sparkline": verlauf_modul.sparkline(con, s["id"], jetzt),
         "stumm": warnungen.stumm(s, jetzt),
     }
 
@@ -103,6 +105,17 @@ def balken_svg(verlauf):
     return "".join(teile)
 
 
+def im_assistent():
+    """Wird die Plattform im Fenster des Einrichtungs-Assistenten (Windows-EXE) angezeigt?"""
+    return "Server-Verwaltung-Assistent" in request.headers.get("User-Agent", "")
+
+
+@bp.get("/assistent")
+def assistent():
+    """Sprungmarke: Das Fenster des Assistenten erkennt diese Adresse und zeigt seine Einrichtungsseiten."""
+    return render_template("assistent.html")
+
+
 def _server_oder_404(con, server_id):
     s = con.execute("SELECT * FROM server WHERE id=? AND aktiv=1", (server_id,)).fetchone()
     if not s:
@@ -127,14 +140,19 @@ def uebersicht():
 def server_detail(server_id):
     con = db.get_db()
     s = _server_oder_404(con, server_id)
-    verlauf = tagesverlauf(con, server_id)
-    if not any(sum(t.values()) for _, t in verlauf):
-        verlauf = []
+    zugriffe_verlauf = tagesverlauf(con, server_id)
+    if not any(sum(t.values()) for _, t in zugriffe_verlauf):
+        zugriffe_verlauf = []
     auftraege = con.execute("SELECT * FROM auftraege WHERE server_id=? ORDER BY id DESC LIMIT 15",
                             (server_id,)).fetchall()
-    return render_template("server.html", x=server_ansicht(con, s), verlauf=verlauf, diagramm=balken_svg(verlauf),
+    zeitraum = request.args.get("zeitraum", "24h")
+    if zeitraum not in verlauf_modul.ZEITRAEUME:
+        zeitraum = "24h"
+    x = server_ansicht(con, s)
+    return render_template("server.html", x=x, verlauf=zugriffe_verlauf, diagramm=balken_svg(zugriffe_verlauf),
                            auftraege=auftraege, aktionen=AKTIONEN, status_text=STATUS_TEXT,
-                           warn_typen=warnungen.TYPEN)
+                           warn_typen=warnungen.TYPEN, zeitraum=zeitraum, zeitraeume=verlauf_modul.ZEITRAEUME,
+                           messung=verlauf_modul.diagramme(con, server_id, zeitraum, x["platte_grenze"]))
 
 
 @bp.route("/server/<int:server_id>/aktion/<aktion>", methods=["GET", "POST"])

@@ -48,6 +48,30 @@ CREATE TABLE IF NOT EXISTS server (
     extern_geprueft  TEXT,
     aktiv            INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS messwerte (
+    server_id        INTEGER NOT NULL,
+    minute           TEXT NOT NULL,          -- UTC, "YYYY-MM-DDTHH:MM"
+    cpu              REAL,                   -- Prozent
+    ram              REAL,                   -- Prozent
+    platte           REAL,                   -- Prozent
+    rx               REAL,                   -- Bytes/s
+    tx               REAL,                   -- Bytes/s
+    last             REAL,
+    PRIMARY KEY (server_id, minute)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS messwerte_stunde (
+    server_id        INTEGER NOT NULL,
+    stunde           TEXT NOT NULL,          -- UTC, "YYYY-MM-DDTHH"
+    anzahl           INTEGER NOT NULL DEFAULT 0,
+    cpu_summe        REAL NOT NULL DEFAULT 0,
+    cpu_max          REAL,
+    ram_summe        REAL NOT NULL DEFAULT 0,
+    ram_max          REAL,
+    platte_max       REAL,
+    rx_summe         REAL NOT NULL DEFAULT 0,
+    tx_summe         REAL NOT NULL DEFAULT 0,
+    PRIMARY KEY (server_id, stunde)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS zugriffe (
     server_id        INTEGER NOT NULL,
     stunde           TEXT NOT NULL,

@@ -52,9 +52,30 @@
     <dt>Rechnername</dt><dd>{{ s.hostname or '–' }} · Anbieter: {{ s.anbieter|upper }}</dd>
     <dt>Agent</dt><dd>{{ b.agent_version or '–' }}</dd>
   </dl>
-  {% if BESZEL_URL %}<p><a href="{{ BESZEL_URL }}" target="_blank" rel="noopener">Verlauf in Beszel ansehen ↗</a></p>{% endif %}
 </section>
 </div>
+
+<section class="karte" id="verlauf">
+  <div class="kopfzeile">
+    <h2>Verlauf</h2>
+    <nav class="umschalter">
+      {% for k, z in zeitraeume.items() %}<a href="{{ url_for('web.server_detail', server_id=s.id, zeitraum=k) }}#verlauf" class="{{ 'aktiv' if k == zeitraum }}">{{ z.titel }}</a>{% endfor %}
+      {% if BESZEL_URL %}<a href="{{ BESZEL_URL }}" target="_blank" rel="noopener" class="extern">Beszel ↗</a>{% endif %}
+    </nav>
+  </div>
+  {% if messung %}
+  <div class="diagramme">
+    {% for d in messung %}
+    <figure class="diagramm-feld"><figcaption>{{ d.titel }}</figcaption>{{ d.svg|safe }}</figure>
+    {% endfor %}
+  </div>
+  <p class="leise klein-text">Ein Messpunkt pro Minute. Mit der Maus über ein Diagramm fahren zeigt die Werte.
+    {% if zeitraum in ('7t', '30t') %}Bei CPU zeigt die helle Linie die Spitzenwerte.{% endif %}
+    Die gestrichelte Linie bei der Festplatte ist die Warngrenze.</p>
+  {% else %}
+  <p>Noch keine Messwerte – sie erscheinen wenige Minuten nach dem Verbinden.</p>
+  {% endif %}
+</section>
 
 <section class="karte">
   <h2>Aktionen</h2>

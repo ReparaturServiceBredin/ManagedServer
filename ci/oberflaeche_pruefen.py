@@ -52,6 +52,10 @@ def main(url, name, passwort, servername):
     status, html, _ = holen("/anmelden/zweifaktor-einrichten", {"code": totp(geheimnis), "csrf": csrf(html)})
     assert "Übersicht" in html and servername in html, html[:2000]
     print("Anmeldung mit Zwei-Faktor über HTTPS: in Ordnung; Server in der Übersicht sichtbar.")
+    server_id = re.search(r'href="/server/(\d+)"', html).group(1)
+    status, html, _ = holen(f"/server/{server_id}?zeitraum=6h")
+    assert status == 200 and html.count('<svg class="verlauf"') == 4, "Verlauf-Diagramme fehlen"
+    print("Verlauf (CPU, Arbeitsspeicher, Festplatte, Netzwerk) auf der Serverseite: in Ordnung.")
 
     # Sperre: 5 falsche Passwörter für einen anderen (nicht vorhandenen) Namen → weiter 401; für admin → 429
     andere = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))

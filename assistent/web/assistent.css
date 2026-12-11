@@ -88,3 +88,4 @@ dl.zugang .passwort { font-size: 1.3rem; padding: .5rem 1rem; flex: 1; }
 @media (max-width: 1000px) { .schritte { grid-template-columns: 1fr; } }
 dl.zugang dd { flex-wrap: nowrap; }
 dl.zugang dd code { flex: 1; }
+.experten { margin-top: 1rem; font-size: .9rem; } .experten summary { cursor: pointer; color: var(--grau); }

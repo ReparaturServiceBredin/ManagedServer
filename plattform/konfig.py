@@ -35,6 +35,9 @@ def laden():
         "BESZEL_URL": beszel_url.rstrip("/"),
         "BESZEL_SCHLUESSEL": umgebung("BESZEL_SCHLUESSEL"),
         "BESZEL_TOKEN": umgebung("BESZEL_TOKEN"),
+        "BESZEL_BENUTZER": umgebung("BESZEL_BENUTZER"),
+        "BESZEL_PASSWORT": os.environ.get("BESZEL_PASSWORT", ""),
+        "BESZEL_INTERN": umgebung("BESZEL_INTERN", "http://beszel:8090").rstrip("/"),
         "ZEITZONE": umgebung("ZEITZONE", "Europe/Berlin"),
     }
 

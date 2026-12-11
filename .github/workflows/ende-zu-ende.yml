@@ -48,7 +48,8 @@ jobs:
           sudo update-ca-certificates
           for _ in $(seq 1 30); do curl -fsS https://localhost/gesund && break; sleep 2; done
           curl -fsS https://localhost/gesund
-          curl -fsS -o /dev/null -w "Beszel: %{http_code}\n" --resolve beszel.localhost:443:127.0.0.1 https://beszel.localhost/
+          echo "127.0.0.1 beszel.localhost" | sudo tee -a /etc/hosts
+          curl -fsS -o /dev/null -w "Beszel: %{http_code}\n" https://beszel.localhost/
 
       - name: Test-Mailserver starten
         run: |
@@ -69,6 +70,24 @@ jobs:
             echo "Code hätte verbraucht sein müssen"; exit 1
           fi
           systemctl is-active plattform-agent
+          # Beszel-Agent kam automatisch mit (Plattform hat Schlüssel und Token selbst bei Beszel geholt)
+          sudo cat /etc/plattform-agent/beszel.env | sed 's/TOKEN=.*/TOKEN=…/'
+          systemctl is-active beszel-agent
+
+      - name: Beszel automatisch verbunden (Server erscheint im Hub)
+        run: |
+          BENUTZER=$(sudo grep -oP '^BESZEL_BENUTZER=\K.*' "$ZIEL/.env")
+          PASSWORT=$(sudo grep -oP '^BESZEL_PASSWORT=\K.*' "$ZIEL/.env")
+          echo "::add-mask::$PASSWORT"
+          TOKEN=$(curl -fsS -H 'Content-Type: application/json' \
+            -d "{\"identity\":\"$BENUTZER\",\"password\":\"$PASSWORT\"}" \
+            https://beszel.localhost/api/collections/users/auth-with-password | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+          for _ in $(seq 1 40); do
+            curl -fsS -H "Authorization: $TOKEN" https://beszel.localhost/api/collections/systems/records > systeme.json || true
+            python3 -c 'import json,sys; s=json.load(open("systeme.json")).get("items",[]); print([(x["name"], x["status"]) for x in s]); sys.exit(0 if any(x["status"]=="up" for x in s) else 1)' && break
+            sleep 5
+          done
+          python3 -c 'import json,sys; s=json.load(open("systeme.json")).get("items",[]); sys.exit(0 if any(x["status"]=="up" for x in s) else 1)'
 
       - name: Bericht des Servers kommt an
         run: |
@@ -84,6 +103,8 @@ jobs:
             sleep 3
           done
           python3 -c "import json; s=json.load(open('server.json'))[0]; print(json.dumps(s, indent=1)[:3000]); assert s['bericht']['buchhaltung']['laeuft'] == '1.0.0'"
+          # Verlauf: Messpunkte landen in der Plattform-Datenbank
+          $DC exec -T plattform python -c "import sqlite3; n=sqlite3.connect('/daten/plattform.db').execute('SELECT COUNT(*) FROM messwerte').fetchone()[0]; print('Messpunkte:', n); assert n >= 1"
 
       - name: Aktionen ausführen
         run: |

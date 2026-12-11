@@ -20,7 +20,8 @@ SCHLUESSEL = "t" * 48
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    for name in ("SMTP_HOST", "WARN_EMPFAENGER", "BESZEL_SCHLUESSEL", "BESZEL_TOKEN"):
+    for name in ("SMTP_HOST", "WARN_EMPFAENGER", "BESZEL_SCHLUESSEL", "BESZEL_TOKEN", "BESZEL_BENUTZER",
+                 "BESZEL_PASSWORT"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PLATTFORM_DATEN", str(tmp_path / "daten"))
     app = create_app({"TESTING": True, "HAUPTSCHLUESSEL": SCHLUESSEL, "DATEN": str(tmp_path / "daten"),

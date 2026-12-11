@@ -45,7 +45,7 @@ def create_app(ueberschreiben=None):
     app.before_request(auth.csrf_pruefen)
     app.jinja_env.filters.update(formate.FILTER)
     app.jinja_env.globals.update(csrf_token=auth.csrf_token, angemeldet=auth.angemeldeter_benutzer,
-                                 VERSION=VERSION, BESZEL_URL=cfg.get("BESZEL_URL"))
+                                 VERSION=VERSION, BESZEL_URL=cfg.get("BESZEL_URL"), im_assistent=views.im_assistent)
 
     @app.after_request
     def sicherheits_kopfzeilen(antwort):

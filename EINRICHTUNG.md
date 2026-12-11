@@ -22,9 +22,9 @@ verbindet sich per SSH mit Ihren Servern (wie ein Terminal) und führt die Schri
 > dass das Programm nicht mit einem gekauften Zertifikat signiert ist. Auf **„Weitere Informationen“** und dann auf
 > **„Trotzdem ausführen“** klicken.
 
-**Ablauf:** Das Programm sieht aus wie die Plattform: oben die Leiste mit den drei Schritten, darunter die
-Felder für den Plattform-Server. Die Startseite **„Übersicht“** zeigt, was schon erledigt ist (grüner Haken), und
-listet die verbundenen Kundenserver.
+**Ablauf:** Das Programm sieht aus wie die Plattform. Beim allerersten Start zeigt es die Einrichtung mit drei
+Schritten; ist die Plattform eingerichtet, öffnet es **gleich die Plattform selbst** (Übersicht aller Server mit
+Auslastung, Verlauf, Warnungen und Aktionen). Zurück zur Einrichtung geht es dort oben links mit **„⚙ Einrichtung“**.
 
 1. **Plattform-Server buchen** (Abschnitt [2](#2-plattform-server-buchen-ionos)). Aus dem IONOS-Kundenbereich
    brauchen Sie die **IP-Adresse** und das **Root-Passwort**.
@@ -32,18 +32,20 @@ listet die verbundenen Kundenserver.
 3. **„1 · Plattform“**: optional eine eigene Adresse (Abschnitt [3](#3-adresse-festlegen-dns-optional),
    leer lassen = kostenlose sslip.io-Adresse) und Ihre E-Mail für Warnungen eintragen → **„Plattform einrichten“**.
    Unten sehen Sie, was gerade passiert („Details anzeigen“ zeigt alles). Nach 5–10 Minuten erscheinen
-   **Adresse, Benutzer, Erstpasswort und Hauptschlüssel**. Mit **„Als Datei speichern …“** oder „Kopieren“
-   sichern – das Erstpasswort wird nur dieses eine Mal angezeigt.
-4. **„Plattform öffnen ↗“** (oben rechts) öffnet die Plattform in einem eigenen Fenster. Erste Anmeldung mit
-   Zwei-Faktor: Abschnitt [5](#5-erste-anmeldung-mit-zwei-faktor).
-5. **„2 · E-Mail & Beszel“**: Postfach für den Versand eintragen (bei IONOS: `smtp.ionos.de`, Port `587`,
-   Ihre E-Mail-Adresse und deren Passwort) → **„Speichern“** → **„Test-E-Mail senden“**. Rechts daneben später
-   Schlüssel und Token von Beszel (X **„3 · Kundenserver“**: Name des Kunden, IP-Adresse und Root-Passwort des **Kundenservers** →
+   **Adresse, Benutzer, Erstpasswort, Beszel-Zugang und Hauptschlüssel**. Mit **„Als Datei speichern …“** oder
+   „Kopieren“ sichern – das Erstpasswort wird nur dieses eine Mal angezeigt.
+4. **„Zur Plattform →“**: Die Plattform erscheint im selben Fenster. Erste Anmeldung mit Zwei-Faktor:
+   Abschnitt [5](#5-erste-anmeldung-mit-zwei-faktor). Mit „⚙ Einrichtung“ zurück zum Assistenten.
+5. **„2 · E-Mail“**: Postfach für den Versand eintragen (bei IONOS: `smtp.ionos.de`, Port `587`, Ihre
+   E-Mail-Adresse und deren Passwort) → **„Speichern“** → **„Test-E-Mail senden“**.
+6. **„3 · Kundenserver“**: Name des Kunden, IP-Adresse und Root-Passwort des **Kundenservers** →
    **„Kundenserver verbinden“**. Für jeden Kunden wiederholen. Nach etwa einer Minute erscheint der Server in der
-   Plattform. Erneut verbinden ist gefahrlos (aktualisiert den Agenten, rüstet Beszel nach) – in der Übersicht
-   gibt es dafür den Knopf „Erneut verbinden“.
+   Plattform – mit allen Messwerten und dem Verlauf. Erneut verbinden ist gefahrlos (aktualisiert den Agenten).
+   In der Plattform führt auch „Server hinzufügen“ → „Im Assistenten verbinden“ hierher.
 
-Im Alltag reicht der Knopf **„Plattform öffnen ↗“**: Dort sehen Sie alle Server live und lösen Aktionen aus.
+**Mehr ist nicht zu tun.** Auslastung (CPU, Arbeitsspeicher, Festplatte, Netzwerk) mit Verlauf, Buchhaltungs-Version,
+Updates, Sicherungen, Zertifikat, Zugriffe und Warnungen funktionieren sofort, sobald ein Server verbunden ist.
+Auch Beszel (zusätzliche Diagramme) richtet sich selbst ein.
 
 **Gut zu wissen:**
 
@@ -71,7 +73,7 @@ Die folgenden Abschnitte erklären dieselben Schritte zum Selbermachen im Termin
 4. [Plattform einrichten](#4-plattform-einrichten)
 5. [Erste Anmeldung mit Zwei-Faktor](#5-erste-anmeldung-mit-zwei-faktor)
 6. [Warnungen einstellen (E-Mail)](#6-warnungen-einstellen-e-mail)
-7. [Beszel verbinden (Diagramme)](#7-beszel-verbinden-diagramme)
+7. [Verlauf und Beszel (Diagramme)](#7-verlauf-und-beszel-diagramme)
 8. [Kundenserver verbinden](#8-kundenserver-verbinden)
 9. [Bedienung](#9-bedienung)
 10. [Pflege: Updates, Sicherungen, Benutzer](#10-pflege-updates-sicherungen-benutzer)
@@ -254,37 +256,24 @@ der Mail-App auf dem Handy für den Absender einschalten.
 
 ---
 
-## 7. Beszel verbinden (Diagramme)
+## 7. Verlauf und Beszel (Diagramme)
 
-Beszel zeigt den **Verlauf** von CPU, Arbeitsspeicher, Festplatte und Netzwerk. Einmalig einrichten:
+**Es ist nichts einzurichten.**
 
-1. `https://beszel.<Ihre Plattform-Adresse>` öffnen (z. B. `https://beszel.verwaltung.omikronconsulting.de`).
-2. Beim ersten Aufruf ein **Beszel-Konto anlegen** (E-Mail + Passwort – unabhängig von der Plattform-Anmeldung).
-3. In Beszel oben rechts **Einstellungen → Token & Fingerabdrücke** (englisch „Tokens & Fingerprints“) öffnen:
-   * **Universal-Token** aktivieren und auf **dauerhaft** („permanent“) stellen. Den Token kopieren.
-   * Den **öffentlichen Schlüssel** des Hubs kopieren (beginnt mit `ssh-ed25519`). Er steht auch im Dialog
-     „System hinzufügen“.
-4. Am Plattform-Server beides eintragen:
+* **In der Plattform:** Auf einen Server klicken → Abschnitt **„Verlauf“** mit Diagrammen für CPU,
+  Arbeitsspeicher, Festplatte und Netzwerk (6 Stunden, 24 Stunden, 7 Tage, 30 Tage). Ein Messpunkt pro Minute;
+  mit der Maus über ein Diagramm fahren zeigt die Werte. In der Übersicht zeigt eine kleine Linie unter der CPU die
+  letzten 6 Stunden.
+* **Beszel** (zusätzliche, ausführlichere Diagramme) richtet sich beim Einrichten der Plattform selbst ein: Das
+  Einrichtungsskript legt ein Beszel-Konto an (`BESZEL_BENUTZER`/`BESZEL_PASSWORT` in `/opt/verwaltung/.env`,
+  auch im Fenster nach der Einrichtung angezeigt), die Plattform holt sich damit Schlüssel und Token, und jeder
+  neu verbundene Kundenserver bekommt den Beszel-Agenten automatisch. Anmelden unter
+  `https://beszel.<Ihre Plattform-Adresse>` (Link „Verlauf (Beszel)“ oben in der Plattform).
 
-   ```bash
-   nano /opt/verwaltung/.env
-   ```
-
-   ```
-   BESZEL_SCHLUESSEL=ssh-ed25519 AAAA…
-   BESZEL_TOKEN=…
-   ```
-
-   ```bash
-   cd /opt/verwaltung && docker compose up -d
-   ```
-
-5. Ab jetzt installiert das Agent-Skript (Abschnitt 8) auf neuen Kundenservern automatisch auch den Beszel-Agenten.
-   Für **schon verbundene** Server das Installationsskript dort einfach **ohne Code** erneut ausführen (Abschnitt 10).
-
-Die Kundenserver erscheinen in Beszel unter ihrem Rechnernamen. Den Link zu Beszel gibt es in der Plattform oben im
-Menü („Verlauf (Beszel)“) und bei jedem Server. Ein eigenes Diagramm in der Plattform gibt es bewusst nicht – das kann
-Beszel besser.
+> **Ältere Installationen**, bei denen Beszel noch von Hand eingerichtet wurde: Schlüssel und Universal-Token
+> weiter in `.env` als `BESZEL_SCHLUESSEL`/`BESZEL_TOKEN` eintragen (Beszel → Einstellungen → Tokens &
+> Fingerprints, Token „dauerhaft“) und `cd /opt/verwaltung && docker compose up -d`. Schon verbundene Server holen
+> Beszel nach, wenn man das Agent-Installationsskript ohne Code erneut ausführt (Abschnitt 10).
 
 ---
 
@@ -324,7 +313,7 @@ Eine Zeile pro Server. Die Seite aktualisiert sich jede Minute.
 | Buchhaltung | laufende Version; rot „antwortet nicht“, wenn das Programm hängt |
 | Letztes Update | Datum des letzten erfolgreichen Buchhaltungs-Updates; rot, wenn der letzte Versuch scheiterte |
 | Letzte Sicherung | wann die letzte tägliche Sicherung entstand |
-| CPU / Arbeitsspeicher / Festplatte | aktuelle Auslastung (Verlauf in Beszel) |
+| CPU / Arbeitsspeicher / Festplatte | aktuelle Auslastung; Linie = CPU der letzten 6 Stunden (Verlauf: Server anklicken) |
 | Netzwerk ↓ / ↑ | aktueller Datenverkehr (empfangen / gesendet) |
 | Zertifikat | Tage bis zum Ablauf des HTTPS-Zertifikats (erneuert sich normalerweise selbst ~30 Tage vorher) |
 | Anmeldungen 24 h | erfolgreiche / fehlgeschlagene Anmeldungen in der Buchhaltung |
@@ -439,7 +428,7 @@ Am Plattform-Server im Ordner `/opt/verwaltung`:
 | Agent-Installation: „Anmeldung abgelehnt“ | Code abgelaufen oder schon benutzt – neuen Code erzeugen |
 | Keine Warn-E-Mails | Einstellungen → Test-E-Mail senden; Fehlermeldung beachten; im Protokoll nach „Warnung nicht versendet“ suchen |
 | Aktion bleibt „wartet auf den Server“ | Server offline? Der Auftrag verfällt nach 10–15 Minuten von selbst |
-| Beszel zeigt keine Server | `BESZEL_SCHLUESSEL`/`BESZEL_TOKEN` in `.env` prüfen; Universal-Token dauerhaft? Am Kundenserver `systemctl status beszel-agent` |
+| Beszel zeigt keine Server | Protokoll der Plattform: Eintrag „Beszel automatisch verbunden“? Am Kundenserver `systemctl status beszel-agent`; Agent-Skript ohne Code erneut ausführen |
 | Protokolle der Plattform | `cd /opt/verwaltung && docker compose logs --tail 100` |
 
 ---

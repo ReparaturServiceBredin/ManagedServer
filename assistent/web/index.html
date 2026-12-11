@@ -12,10 +12,10 @@
   <nav id="navigation">
     <a href="#" data-seite="start" class="aktiv">Übersicht</a>
     <a href="#" data-seite="plattform">1 · Plattform</a>
-    <a href="#" data-seite="email">2 · E-Mail &amp; Beszel</a>
+    <a href="#" data-seite="email">2 · E-Mail</a>
     <a href="#" data-seite="kunden">3 · Kundenserver</a>
   </nav>
-  <button type="button" class="knopf-hell" id="plattform-oeffnen">Plattform öffnen ↗</button>
+  <button type="button" class="knopf-hell" id="plattform-oeffnen">Zur Plattform →</button>
 </header>
 
 <section class="zugangsleiste">
@@ -81,8 +81,8 @@
           <tbody id="kunden-tabelle"></tbody>
         </table>
       </div>
-      <p class="leise klein-text">Auslastung, Version, Sicherungen und Warnungen sehen Sie live in der Plattform
-        – Knopf <b>„Plattform öffnen“</b> oben rechts.</p>
+      <p class="leise klein-text">Auslastung mit Verlauf, Version, Sicherungen und Warnungen sehen Sie live in der
+        Plattform – Knopf <b>„Zur Plattform →“</b> oben rechts. Von dort kommen Sie mit <b>„⚙ Einrichtung“</b> zurück.</p>
     </div>
   </div>
 
@@ -120,7 +120,7 @@
 
   <!-- ============================================================ 2 E-Mail & Beszel -->
   <div class="seite" id="seite-email" hidden>
-    <h1>2 · E-Mail-Warnungen &amp; Beszel</h1>
+    <h1>2 · E-Mail-Warnungen</h1>
     <div class="raster">
       <form class="karte" id="form-email">
         <h2>Postfach für Warn-E-Mails</h2>
@@ -140,20 +140,20 @@
         </div>
       </form>
       <form class="karte" id="form-beszel">
-        <h2>Beszel – Diagramme <span class="leise">(optional)</span></h2>
-        <ol class="liste">
-          <li>Knopf <b>„Beszel öffnen“</b> → beim ersten Mal ein Beszel-Konto anlegen.</li>
-          <li>In Beszel: <b>Einstellungen → Tokens &amp; Fingerprints</b> → Universal-Token einschalten und
-            auf <b>dauerhaft</b> stellen.</li>
-          <li>Öffentlichen Schlüssel und Token hier einfügen → <b>Speichern</b>.</li>
-          <li>Unter „3 · Kundenserver“ die schon verbundenen Server noch einmal verbinden – das rüstet Beszel nach.</li>
-        </ol>
-        <label>Öffentlicher Schlüssel<input name="BESZEL_SCHLUESSEL" placeholder="ssh-ed25519 AAAA…" spellcheck="false"></label>
-        <label>Universal-Token<input name="BESZEL_TOKEN" spellcheck="false"></label>
+        <h2>Verlauf &amp; Diagramme</h2>
+        <p class="hinweis ok"><b>Nichts zu tun.</b> CPU, Arbeitsspeicher, Festplatte und Netzwerk mit Verlauf
+          zeigt die Plattform automatisch, sobald ein Kundenserver verbunden ist (Server in der Übersicht anklicken).</p>
+        <p class="leise">Zusätzlich richtet sich <b>Beszel</b> (ausführlichere Diagramme) beim Einrichten der Plattform
+          selbst ein. Die Anmeldung für Beszel steht im Fenster nach „Plattform einrichten“.</p>
         <div class="knopfreihe">
-          <button type="submit" class="gross">Speichern</button>
           <button type="button" class="zweitrangig" id="beszel-oeffnen">Beszel öffnen ↗</button>
         </div>
+        <details class="experten">
+          <summary>Nur für ältere Installationen: Beszel von Hand verbinden</summary>
+          <label>Öffentlicher Schlüssel<input name="BESZEL_SCHLUESSEL" placeholder="ssh-ed25519 AAAA…" spellcheck="false"></label>
+          <label>Universal-Token<input name="BESZEL_TOKEN" spellcheck="false"></label>
+          <button type="submit">Speichern</button>
+        </details>
       </form>
     </div>
   </div>
@@ -212,6 +212,7 @@
     <dt>Benutzer</dt><dd><code id="z-benutzer"></code></dd>
     <dt>Erstpasswort</dt><dd><div class="passwort" id="z-passwort"></div>
       <button type="button" class="klein zweitrangig" data-kopiere="z-passwort">Kopieren</button></dd>
+    <dt>Beszel</dt><dd><code id="z-beszel"></code></dd>
     <dt>Hauptschlüssel</dt><dd><code id="z-schluessel" class="umbruch"></code>
       <button type="button" class="klein zweitrangig" data-kopiere="z-schluessel">Kopieren</button></dd>
   </dl>
@@ -220,7 +221,7 @@
     Zwei-Faktor-Anmeldung mit einer Authenticator-App ein (QR-Code mit dem Handy scannen).</p>
   <div class="knopfreihe">
     <button type="button" class="zweitrangig" id="z-speichern">Als Datei speichern …</button>
-    <button type="button" id="z-oeffnen">Plattform öffnen ↗</button>
+    <button type="button" id="z-oeffnen">Zur Plattform →</button>
     <button type="button" class="zweitrangig" data-schliessen>Schließen</button>
   </div>
 </dialog>

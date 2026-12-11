@@ -131,6 +131,13 @@ DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN%%/*}"
 env_setzen PLATTFORM_DOMAIN "$DOMAIN"
 echo "Verwende: https://$DOMAIN"
 
+# Beszel (Diagramme) richtet sich selbst ein: Konto beim ersten Start, Schlüssel und Token holt die Plattform.
+if [ -z "$(env_lesen BESZEL_PASSWORT)" ] && [ ! -f daten/beszel/data.db ]; then
+  env_setzen BESZEL_BENUTZER "admin@verwaltung.local"
+  env_setzen BESZEL_PASSWORT "$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
+  gruen "Zugang für Beszel erzeugt (wird automatisch eingerichtet)."
+fi
+
 if [ -n "$NEU_ENV" ] || [ -n "${WARN_EMPFAENGER:-}" ]; then
   EMPF="${WARN_EMPFAENGER:-$(frage 'E-Mail-Adresse für Warnungen (optional, später änderbar)' '')}"
   [ -n "$EMPF" ] && env_setzen WARN_EMPFAENGER "$EMPF"
@@ -222,8 +229,8 @@ else
 fi
 cat <<EOF
 
-  Diagramme (Beszel): https://beszel.$DOMAIN  – beim ersten Aufruf ein Beszel-Konto anlegen und
-                      Schlüssel + Token in $ZIEL/.env eintragen (EINRICHTUNG.md, „Beszel verbinden“).
+  Verlauf/Diagramme:  direkt in der Plattform (Server anklicken). Zusätzlich Beszel: https://beszel.$DOMAIN
+  Beszel-Anmeldung:   $(env_lesen BESZEL_BENUTZER)  Passwort: $(env_lesen BESZEL_PASSWORT)
 
   Nützlich:           Einstellungen:  nano $ZIEL/.env   danach: cd $ZIEL && docker compose up -d
                       Protokoll:      cd $ZIEL && docker compose logs --tail 50

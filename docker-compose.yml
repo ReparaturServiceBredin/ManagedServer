@@ -46,6 +46,9 @@ services:
     profiles: ["beszel"]
     environment:
       APP_URL: https://beszel.${PLATTFORM_DOMAIN}
+      # Erstes Konto automatisch anlegen (nur beim allerersten Start; vom Einrichtungsskript erzeugt)
+      USER_EMAIL: ${BESZEL_BENUTZER:-}
+      USER_PASSWORD: ${BESZEL_PASSWORT:-}
     volumes:
       - ./daten/beszel:/beszel_data
     expose:

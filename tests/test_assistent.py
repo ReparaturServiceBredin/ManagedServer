@@ -270,3 +270,30 @@ def test_api_ausgabe_kommt_im_fenster_an():
     api.plattform_einrichten(dict(ZUGANG))
     alles = "".join(api._fenster.js)
     assert alles.startswith("ablaufZeilen(") and "https://verwaltung.example.de" in alles
+
+
+def test_sprungziel_und_startseite():
+    assert fenster.sprungziel("https://v.example.de/assistent?seite=kunden") == "kunden"
+    assert fenster.sprungziel("https://v.example.de/assistent") == "start"
+    assert fenster.sprungziel("https://v.example.de/assistent?seite=<script>") == "start"
+    assert fenster.sprungziel("https://v.example.de/server/1") is None
+    assert fenster.sprungziel("about:blank") is None
+    assert 'window.STARTSEITE = "kunden"' in fenster.seite("kunden")
+    assert 'window.STARTSEITE = "start"' in fenster.seite("unsinn")
+    assert "Server-Verwaltung-Assistent/" in fenster.BROWSER_KENNUNG
+
+
+def test_fremde_seite_darf_nichts_ausloesen():
+    v = FalscheVerbindung({"plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": ENV})
+    api = api_mit({"1.2.3.4": v})
+    api._lokal = False          # z. B. Plattform-Seite im selben Fenster
+    assert api.plattform_einrichten(dict(ZUGANG))["fehler"] == "Nicht erlaubt."
+    assert v.befehle == []
+    assert api.zugang_speichern({}) == {"ok": False}
+
+
+def test_beszel_zugang_im_ergebnis():
+    env = ENV + "BESZEL_BENUTZER=admin@verwaltung.local\nBESZEL_PASSWORT=bpw\n"
+    v = FalscheVerbindung({"plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": env})
+    z = kern.plattform_einrichten(v)
+    assert z["beszel_benutzer"] == "admin@verwaltung.local" and z["beszel_passwort"] == "bpw"

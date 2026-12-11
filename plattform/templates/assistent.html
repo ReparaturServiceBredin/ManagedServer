@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block titel %}Einrichtung{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>Einrichtung</h1>
+  {% if im_assistent() %}<p><span class="drehen"></span> Die Einrichtung wird geöffnet …</p>
+  {% else %}<p>Diese Seite gehört zum Einrichtungs-Assistenten für Windows. Im Browser gibt es hier nichts zu tun –
+    zurück zur <a href="{{ url_for('web.uebersicht') }}">Übersicht</a>.</p>{% endif %}
+</section>
+{% endblock %}

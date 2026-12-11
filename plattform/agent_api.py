@@ -8,7 +8,8 @@ from pathlib import Path
 
 from flask import Blueprint, Response, abort, current_app, g, jsonify, request
 
-from . import db, signatur
+from . import db, signatur, verlauf
+from . import beszel as beszel_auto
 from .aktionen import AKTIONEN
 
 bp = Blueprint("agent", __name__, url_prefix="/agent")
@@ -101,6 +102,7 @@ def bericht_speichern(con, server, daten, jetzt=None):
                     (json.dumps(bericht, ensure_ascii=False), jetzt.isoformat(timespec="seconds"),
                      jetzt.isoformat(timespec="seconds"), rx_rate, tx_rate, adresse,
                      (bericht.get("hostname") or "")[:100], server["id"]))
+        verlauf.speichern(con, server["id"], jetzt, bericht, rx_rate, tx_rate)
         zugriffe = daten.get("zugriffe") or {}
         if isinstance(zugriffe, dict):
             for stunde, werte in list(zugriffe.items())[:400]:
@@ -220,9 +222,9 @@ def anmelden():
 
 def beszel_einstellungen():
     cfg = current_app.config
-    if cfg.get("BESZEL_URL") and cfg.get("BESZEL_SCHLUESSEL") and cfg.get("BESZEL_TOKEN"):
-        return {"beszel": {"hub_url": cfg["BESZEL_URL"], "schluessel": cfg["BESZEL_SCHLUESSEL"],
-                           "token": cfg["BESZEL_TOKEN"]}}
+    werte = beszel_auto.einstellungen(db.get_db(), cfg)
+    if werte:
+        return {"beszel": {"hub_url": cfg["BESZEL_URL"], "schluessel": werte[0], "token": werte[1]}}
     return {}
 
 

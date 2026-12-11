@@ -51,18 +51,22 @@ def relativ(wert, jetzt=None):
     return f"in {text}" if zukunft else f"vor {text}"
 
 
+def _ist_zahl(wert):
+    return isinstance(wert, (int, float)) and not isinstance(wert, bool)
+
+
 def zahl(wert, stellen=1):
-    if wert is None:
+    if not _ist_zahl(wert):
         return "–"
     return f"{wert:,.{stellen}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def prozent(wert):
-    return "–" if wert is None else f"{zahl(wert, 0)} %"
+    return "–" if not _ist_zahl(wert) else f"{zahl(wert, 0)} %"
 
 
 def groesse(byte):
-    if byte is None:
+    if not _ist_zahl(byte):
         return "–"
     for einheit in ("B", "KB", "MB", "GB", "TB"):
         if abs(byte) < 1024 or einheit == "TB":
@@ -71,11 +75,11 @@ def groesse(byte):
 
 
 def rate(byte_pro_s):
-    return "–" if byte_pro_s is None else f"{groesse(byte_pro_s)}/s"
+    return "–" if not _ist_zahl(byte_pro_s) else f"{groesse(byte_pro_s)}/s"
 
 
 def dauer(sekunden):
-    if sekunden is None:
+    if not _ist_zahl(sekunden):
         return "–"
     tage, rest = divmod(int(sekunden), 86400)
     stunden = rest // 3600

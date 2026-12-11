@@ -10,7 +10,7 @@ import time
 import traceback
 from datetime import timedelta
 
-from . import db, konfig, warnungen, zertifikat
+from . import beszel, db, konfig, verlauf, warnungen, zertifikat
 
 INTERVALL_S = 60
 
@@ -53,10 +53,12 @@ def aufraeumen(con, jetzt=None):
         con.execute("DELETE FROM anmeldeversuche WHERE zeit<?", (t(days=90),))
         con.execute("DELETE FROM zugriffe WHERE stunde<?", ((jetzt - timedelta(days=90)).strftime("%Y-%m-%dT%H"),))
         con.execute("DELETE FROM einmalcodes WHERE benutzt IS NULL AND gueltig_bis<?", (t(days=7),))
+        verlauf.aufraeumen(con, jetzt)
 
 
 def durchlauf(con, cfg):
     aufraeumen(con)
+    beszel.einstellungen(con, cfg)
     zertifikate_pruefen(con)
     warnungen.auswerten(con, cfg)
 
