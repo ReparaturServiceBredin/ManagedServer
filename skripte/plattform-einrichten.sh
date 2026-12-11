@@ -13,7 +13,7 @@
 #
 #  Ohne Rückfragen (z. B. für automatische Tests): alle Angaben als Umgebungsvariablen und NICHT_INTERAKTIV=1, etwa
 #    PLATTFORM_DOMAIN=verwaltung.example.de WARN_EMPFAENGER=ich@example.de NICHT_INTERAKTIV=1 bash plattform-einrichten.sh
-#  Weitere Schalter: OHNE_SYSTEMUPDATE=1, OHNE_FIREWALL=1, REPO_URL=…, BRANCH=…, ZIEL=/opt/verwaltung,
+#  Weitere Schalter: OHNE_SYSTEMUPDATE=1, OHNE_FIREWALL=1, REPO_URL=…, BRANCH=…, STAND=<Commit>, ZIEL=/opt/verwaltung,
 #  TROTZ_BUCHHALTUNG=1 (nur für Tests: Plattform und Kundenserver-Attrappe auf derselben Maschine)
 # =====================================================================================================
 # shellcheck disable=SC1111  # deutsche Anführungszeichen in Texten sind gewollt
@@ -21,6 +21,8 @@ set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/ReparaturServiceBredin/ManagedServer.git}"
 BRANCH="${BRANCH:-main}"
+# STAND: genauer Programmstand (Commit). Setzt der Windows-Assistent, damit Skript und Programm zusammenpassen.
+REF="${STAND:-$BRANCH}"
 ZIEL="${ZIEL:-/opt/verwaltung}"
 export DEBIAN_FRONTEND=noninteractive
 
@@ -87,14 +89,19 @@ gruen "System aktuell, automatische Sicherheitsupdates an."
 # ------------------------------------------------------------------------------------------ Programm
 titel "2/5 Programm holen"
 if [ -d "$ZIEL/.git" ]; then
-  git -C "$ZIEL" fetch -q --depth 1 origin "$BRANCH"
-  git -C "$ZIEL" checkout -q -B "$BRANCH" FETCH_HEAD
+  git -C "$ZIEL" remote set-url origin "$REPO_URL"
+  git -C "$ZIEL" fetch -q --depth 1 origin "$REF"
+  git -C "$ZIEL" checkout -q -B verwaltung FETCH_HEAD
   gruen "Programm aktualisiert ($(git -C "$ZIEL" rev-parse --short HEAD))."
 elif [ -f "$ZIEL/docker-compose.yml" ]; then
   gelb "$ZIEL enthält schon die Plattform (ohne git) – wird so verwendet."
 else
-  git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$ZIEL"
-  gruen "Programm geholt nach $ZIEL."
+  install -d "$ZIEL"
+  git -C "$ZIEL" init -q
+  git -C "$ZIEL" remote add origin "$REPO_URL"
+  git -C "$ZIEL" fetch -q --depth 1 origin "$REF"
+  git -C "$ZIEL" checkout -q -B verwaltung FETCH_HEAD
+  gruen "Programm geholt nach $ZIEL ($(git -C "$ZIEL" rev-parse --short HEAD))."
 fi
 cd "$ZIEL"
 install -d -o 1000 -g 1000 -m 750 daten/plattform

@@ -22,6 +22,9 @@ jobs:
         run: pip install -r assistent/requirements.txt -r requirements-dev.txt
       - name: Tests des Assistenten (unter Windows)
         run: python -m pytest -q tests/test_assistent.py
+      - name: Programmstand eintragen (EXE lädt genau diesen Stand auf den Server)
+        shell: bash
+        run: echo "STAND = \"$GITHUB_SHA\"" > assistent/stand.py
       - name: EXE bauen
         run: >-
           pyinstaller --noconfirm --onefile --windowed --name Server-Verwaltung-Assistent

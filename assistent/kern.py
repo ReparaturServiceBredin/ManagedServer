@@ -13,7 +13,12 @@ import re
 import shlex
 from pathlib import Path
 
-REPO_ROH = "https://raw.githubusercontent.com/ReparaturServiceBredin/ManagedServer/main"
+REPO = "ReparaturServiceBredin/ManagedServer"
+try:        # beim Bau der EXE eingetragen: genau der Programmstand, aus dem die EXE gebaut wurde
+    from .stand import STAND
+except ImportError:
+    STAND = ""
+REPO_ROH = f"https://raw.githubusercontent.com/{REPO}/{STAND or 'main'}"
 ZIEL = "/opt/verwaltung"
 DC = f"docker compose -f {ZIEL}/docker-compose.yml"
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -176,7 +181,8 @@ def zugang_auslesen(ausgabe):
 
 def plattform_einrichten(v, adresse="", warn_email="", ausgabe=None, skript_pfad=None, zusatz=None):
     """Richtet die Plattform auf dem Server ein (oder aktualisiert sie). Rückgabe: Zugang + Hauptschlüssel."""
-    umgebung = {"NICHT_INTERAKTIV": "1", "PLATTFORM_DOMAIN": adresse.strip(), "WARN_EMPFAENGER": warn_email.strip()}
+    umgebung = {"NICHT_INTERAKTIV": "1", "PLATTFORM_DOMAIN": adresse.strip(), "WARN_EMPFAENGER": warn_email.strip(),
+                "STAND": STAND}
     umgebung.update(zusatz or {})
     env_teil = " ".join(f"{k}={shlex.quote(w)}" for k, w in umgebung.items() if w)
     if skript_pfad:

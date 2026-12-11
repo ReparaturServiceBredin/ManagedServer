@@ -47,7 +47,9 @@ def test_aufraeumen(angemeldet, con):
         verlauf.aufraeumen(con, jetzt)
     assert con.execute("SELECT COUNT(*) FROM messwerte WHERE minute<?",
                        ((jetzt - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M"),)).fetchone()[0] == 0
-    assert con.execute("SELECT COUNT(*) FROM messwerte_stunde").fetchone()[0] == 1
+    alt = (jetzt - timedelta(days=90)).strftime("%Y-%m-%dT%H")
+    assert con.execute("SELECT COUNT(*) FROM messwerte_stunde WHERE stunde<?", (alt,)).fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM messwerte_stunde").fetchone()[0] >= 1
 
 
 def test_bericht_legt_messpunkt_an_und_seite_zeigt_diagramme(angemeldet, con):

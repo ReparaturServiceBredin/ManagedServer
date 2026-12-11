@@ -297,3 +297,11 @@ def test_beszel_zugang_im_ergebnis():
     v = FalscheVerbindung({"plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": env})
     z = kern.plattform_einrichten(v)
     assert z["beszel_benutzer"] == "admin@verwaltung.local" and z["beszel_passwort"] == "bpw"
+
+
+def test_stand_wird_mitgegeben(monkeypatch):
+    monkeypatch.setattr(kern, "STAND", "abc123")
+    monkeypatch.setattr(kern, "REPO_ROH", "https://raw.githubusercontent.com/x/y/abc123")
+    v = FalscheVerbindung({"plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": ENV})
+    kern.plattform_einrichten(v)
+    assert "/abc123/skripte/plattform-einrichten.sh" in v.befehle[0] and "STAND=abc123" in v.befehle[0]
