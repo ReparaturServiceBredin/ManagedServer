@@ -65,15 +65,17 @@ fi
 
 # ------------------------------------------------------------------------------------------ System
 titel "1/5 System aktualisieren und absichern"
-apt-get update -q
+# Frisch gebuchte Server spielen in den ersten Minuten selbst Updates ein: dann bis zu 10 Minuten warten statt abbrechen
+APT="apt-get -o DPkg::Lock::Timeout=600"
+$APT update -q
 if [ -z "${OHNE_SYSTEMUPDATE:-}" ]; then
-  apt-get -yq -o Dpkg::Options::=--force-confold upgrade
+  $APT -yq -o Dpkg::Options::=--force-confold upgrade
 fi
 PAKETE="git ufw unattended-upgrades curl python3 sqlite3"
 command -v docker >/dev/null 2>&1 || PAKETE="docker.io $PAKETE"
 docker compose version >/dev/null 2>&1 || PAKETE="docker-compose-v2 $PAKETE"
 # shellcheck disable=SC2086  # Paketliste bewusst als einzelne Wörter
-apt-get -yq install $PAKETE
+$APT -yq install $PAKETE
 dpkg-reconfigure -f noninteractive unattended-upgrades
 systemctl enable --now docker
 if [ -z "${OHNE_FIREWALL:-}" ]; then

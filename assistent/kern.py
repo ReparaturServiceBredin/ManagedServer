@@ -132,7 +132,9 @@ class Verbindung:
                 ausgabe(text)
         code = kanal.recv_exit_status()
         if pruefen and code != 0:
-            raise Fehler(f"Befehl auf {self.host} fehlgeschlagen (Rückgabewert {code}). Siehe Protokoll oben.")
+            letzte = [z.strip() for z in gesamt if z.strip() and not set(z.strip()) <= set(".=-")][-6:]
+            raise Fehler(f"Auf {self.host} ist ein Schritt fehlgeschlagen (Rückgabewert {code}). Letzte Meldungen:\n\n"
+                         + "\n".join(letzte))
         return code, "\n".join(gesamt)
 
     def datei_lesen(self, pfad):
@@ -184,6 +186,12 @@ def plattform_einrichten(v, adresse="", warn_email="", ausgabe=None, skript_pfad
     umgebung = {"NICHT_INTERAKTIV": "1", "PLATTFORM_DOMAIN": adresse.strip(), "WARN_EMPFAENGER": warn_email.strip(),
                 "STAND": STAND}
     umgebung.update(zusatz or {})
+    if not umgebung.get("TROTZ_BUCHHALTUNG"):
+        _, buchhaltung = v.ausfuehren("test -d /opt/buchhaltung && echo ja || echo nein", pruefen=False)
+        if buchhaltung.strip().endswith("ja"):
+            raise Fehler(f"Auf {v.host} läuft die Buchhaltung eines Kunden (/opt/buchhaltung). Die Plattform gehört auf "
+                         "einen EIGENEN kleinen Server (z. B. IONOS VPS XS). Bitte oben die IP-Adresse des "
+                         "Plattform-Servers eintragen – Kundenserver werden unter „3 · Kundenserver“ verbunden.")
     env_teil = " ".join(f"{k}={shlex.quote(w)}" for k, w in umgebung.items() if w)
     if skript_pfad:
         holen = ""

@@ -10,6 +10,8 @@ from assistent import kern
 class FalscheVerbindung:
     """Spielt einen Server nach: merkt sich Befehle, liefert vorbereitete Antworten."""
 
+    host = "1.2.3.4"
+
     def __init__(self, antworten=None, dateien=None):
         self.befehle, self.antworten, self.dateien = [], antworten or {}, dateien or {}
 
@@ -74,7 +76,7 @@ def test_plattform_einrichten_baut_befehl_und_liest_schluessel():
     v = FalscheVerbindung({"plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": ENV})
     zeilen = []
     z = kern.plattform_einrichten(v, " verwaltung.example.de ", "chef@example.de", ausgabe=zeilen.append)
-    befehl = v.befehle[0]
+    befehl = v.befehle[-1]
     assert befehl.startswith("curl -fsSL https://raw.githubusercontent.com/")
     assert "NICHT_INTERAKTIV=1" in befehl and "PLATTFORM_DOMAIN=verwaltung.example.de" in befehl
     assert "WARN_EMPFAENGER=chef@example.de" in befehl
@@ -85,15 +87,15 @@ def test_plattform_einrichten_baut_befehl_und_liest_schluessel():
 def test_plattform_einrichten_ohne_adresse_laesst_variable_weg():
     v = FalscheVerbindung({"bash": "  Plattform:  https://1-2-3-4.sslip.io\n"}, {"/opt/verwaltung/.env": ENV})
     z = kern.plattform_einrichten(v, "", "", skript_pfad="/opt/x/skript.sh", zusatz={"OHNE_FIREWALL": "1"})
-    assert "PLATTFORM_DOMAIN" not in v.befehle[0] and "curl" not in v.befehle[0]
-    assert "OHNE_FIREWALL=1" in v.befehle[0] and "bash /opt/x/skript.sh" in v.befehle[0]
+    assert "PLATTFORM_DOMAIN" not in v.befehle[-1] and "curl" not in v.befehle[-1]
+    assert "OHNE_FIREWALL=1" in v.befehle[-1] and "bash /opt/x/skript.sh" in v.befehle[-1]
     assert z["url"] == "https://1-2-3-4.sslip.io"
 
 
 def test_werte_mit_sonderzeichen_werden_geschuetzt():
     v = FalscheVerbindung({}, {"/opt/verwaltung/.env": ENV})
     kern.plattform_einrichten(v, "x; rm -rf /", "")
-    assert "'x; rm -rf /'" in v.befehle[0]
+    assert "'x; rm -rf /'" in v.befehle[-1]
 
 
 def test_kunde_verbinden_mit_code():
@@ -304,4 +306,13 @@ def test_stand_wird_mitgegeben(monkeypatch):
     monkeypatch.setattr(kern, "REPO_ROH", "https://raw.githubusercontent.com/x/y/abc123")
     v = FalscheVerbindung({"plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": ENV})
     kern.plattform_einrichten(v)
-    assert "/abc123/skripte/plattform-einrichten.sh" in v.befehle[0] and "STAND=abc123" in v.befehle[0]
+    assert "/abc123/skripte/plattform-einrichten.sh" in v.befehle[-1] and "STAND=abc123" in v.befehle[-1]
+
+
+def test_plattform_nicht_auf_kundenserver():
+    v = FalscheVerbindung({"/opt/buchhaltung": "ja"}, {"/opt/verwaltung/.env": ENV})
+    with pytest.raises(kern.Fehler, match="EIGENEN kleinen Server"):
+        kern.plattform_einrichten(v)
+    assert not any("plattform-einrichten" in b for b in v.befehle)
+    kern.plattform_einrichten(v, zusatz={"TROTZ_BUCHHALTUNG": "1"})     # nur für Tests/Sonderfälle
+    assert "plattform-einrichten" in v.befehle[-1]
