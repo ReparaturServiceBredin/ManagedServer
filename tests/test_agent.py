@@ -174,3 +174,34 @@ def test_zustand_bestaetigung(tmp_path):
     agent._zaehlen(z.daten, "2026-12-11T10", "scanner")       # neue Zählung während des Sendens
     z.daten["geaendert"] = [h for h in z.daten["geaendert"] if z.daten["stunden"].get(h) != gesendet.get(h)]
     assert z.daten["geaendert"] == ["2026-12-11T10"]
+
+
+def test_systemupdates_in_eigener_einheit(tmp_path, monkeypatch):
+    """apt läuft über systemd-run; das Ergebnis kommt aus Dateien (übersteht einen Neustart des Agenten)."""
+    pfade = {**agent.STANDARD_PFADE, "zustand": str(tmp_path / "zustand.json"),
+             "neustart_noetig": str(tmp_path / "rr")}
+    aufrufe = []
+
+    def befehl(args, timeout=60, env=None):
+        aufrufe.append(args)
+        if args[0] == "systemd-run":
+            (tmp_path / "systemupdates-7.log").write_text("3 aktualisiert\n")
+            (tmp_path / "systemupdates-7.rc").write_text("0\n")
+            return 0, ""
+        return 3, "inactive"
+    monkeypatch.setattr(agent, "befehl", befehl)
+    ok, meldung, _ = agent.aktion_ausfuehren("systemupdates", pfade, 7)
+    assert ok and "3 aktualisiert" in meldung
+    assert aufrufe[1][0] == "systemd-run" and "--unit=plattform-systemupdates-7" in aufrufe[1]
+    assert not (tmp_path / "systemupdates-7.rc").exists()
+
+
+def test_unterbrochener_auftrag_wird_nachgemeldet(tmp_path, monkeypatch):
+    z = tmp_path / "zustand.json"
+    z.write_text(json.dumps({"laufend": {"id": 9, "aktion": "container_neustart"}}))
+    a = agent.Agent({"plattform_url": "https://x", "server_id": 1, "geheimnis": "g",
+                     "pfade": {"zustand": str(z), "proc": str(tmp_path)}})
+    gemeldet = []
+    monkeypatch.setattr(a, "ergebnis_melden", lambda auftrag, ok, meldung, geheim: gemeldet.append((auftrag["id"], ok)))
+    a.unterbrochenen_auftrag_melden()
+    assert gemeldet == [(9, False)] and "laufend" not in a.zustand.daten and a.laufende_aktion is None

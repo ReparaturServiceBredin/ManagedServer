@@ -33,7 +33,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-AGENT_VERSION = "1.0.0"
+AGENT_VERSION = "1.0.1"
 KONFIG_DATEI = os.environ.get("PLATTFORM_AGENT_KONFIG", "/etc/plattform-agent/agent.conf")
 
 # Feste Liste der erlaubten Aktionen. Die Plattform kann NUR diese auslösen – keine beliebigen Befehle.
@@ -491,7 +491,64 @@ SICHERUNG_PYTHON = (
 )
 
 
-def aktion_ausfuehren(aktion, pfade):
+APT_SKRIPT = (
+    "(set -e; apt-get -o DPkg::Lock::Timeout=600 update -q; "
+    "apt-get -o DPkg::Lock::Timeout=600 -yq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "
+    "upgrade)"
+)
+
+
+def _einheit(auftrag_id):
+    return f"plattform-systemupdates-{auftrag_id or 0}"
+
+
+def systemupdates(pfade, auftrag_id=None):
+    """apt update + upgrade in einer EIGENEN systemd-Einheit: Startet Ubuntu währenddessen Dienste neu (needrestart),
+    auch den Agenten selbst, läuft apt ungestört weiter. Ausgabe und Ergebnis landen in Dateien, die der Agent
+    (auch nach einem eigenen Neustart) auswertet."""
+    ordner = Path(pfade["zustand"]).parent
+    ordner.mkdir(parents=True, exist_ok=True)
+    log_datei, rc_datei = ordner / f"systemupdates-{auftrag_id or 0}.log", ordner / f"systemupdates-{auftrag_id or 0}.rc"
+    if not rc_datei.exists() and not _einheit_aktiv(_einheit(auftrag_id)):
+        log_datei.unlink(missing_ok=True)
+        code, aus = befehl(["systemd-run", f"--unit={_einheit(auftrag_id)}", "--collect", "--quiet",
+                            "--setenv=DEBIAN_FRONTEND=noninteractive", "-p", f"StandardOutput=file:{log_datei}",
+                            "-p", f"StandardError=file:{log_datei}", "/bin/sh", "-c",
+                            f"{APT_SKRIPT}; echo $? > {rc_datei}"], timeout=60)
+        if code != 0:
+            return False, f"Systemupdates konnten nicht gestartet werden: {aus[-1000:]}", None
+    return systemupdates_abwarten(pfade, auftrag_id)
+
+
+def _einheit_aktiv(name):
+    code, aus = befehl(["systemctl", "is-active", name], timeout=10)
+    return aus.strip() in ("active", "activating")
+
+
+def systemupdates_abwarten(pfade, auftrag_id, max_sekunden=3600):
+    ordner = Path(pfade["zustand"]).parent
+    log_datei, rc_datei = ordner / f"systemupdates-{auftrag_id or 0}.log", ordner / f"systemupdates-{auftrag_id or 0}.rc"
+    ende = time.time() + max_sekunden
+    while time.time() < ende and not rc_datei.exists() and _einheit_aktiv(_einheit(auftrag_id)):
+        time.sleep(5)
+    if not rc_datei.exists() and not _einheit_aktiv(_einheit(auftrag_id)):
+        time.sleep(2)
+    try:
+        ausgabe = log_datei.read_text(errors="replace")
+    except OSError:
+        ausgabe = ""
+    try:
+        code = int(rc_datei.read_text().strip())
+    except (OSError, ValueError):
+        return False, ("Systemupdates laufen noch oder wurden unterbrochen.\n" + ausgabe[-2000:]).strip(), None
+    for datei in (log_datei, rc_datei):
+        datei.unlink(missing_ok=True)
+    neustart = Path(pfade["neustart_noetig"]).exists()
+    meldung = ausgabe[-2500:] + ("\n\nHinweis: Ein Neustart des Servers ist nötig." if neustart else "")
+    return code == 0, meldung.strip() or "Keine Ausgabe.", None
+
+
+def aktion_ausfuehren(aktion, pfade, auftrag_id=None):
     """Führt eine der erlaubten Aktionen aus. Rückgabe: (erfolgreich, Meldung, geheimes Ergebnis oder None)."""
     if aktion not in ERLAUBTE_AKTIONEN:
         return False, "Aktion nicht erlaubt", None
@@ -529,15 +586,7 @@ def aktion_ausfuehren(aktion, pfade):
         return True, "Neues Inhaber-Passwort gesetzt (Benutzername bei der Anmeldung leer lassen).", passwort
 
     if aktion == "systemupdates":
-        umgebung = {"DEBIAN_FRONTEND": "noninteractive"}
-        code, aus1 = befehl(["apt-get", "update", "-q"], timeout=600, env=umgebung)
-        if code != 0:
-            return False, aus1[-2000:], None
-        code, aus2 = befehl(["apt-get", "-yq", "-o", "Dpkg::Options::=--force-confold", "upgrade"],
-                            timeout=3600, env=umgebung)
-        neustart = Path(pfade["neustart_noetig"]).exists()
-        meldung = aus2[-2500:] + ("\n\nHinweis: Ein Neustart des Servers ist nötig." if neustart else "")
-        return code == 0, meldung, None
+        return systemupdates(pfade, auftrag_id)
 
     if aktion == "server_neustart":
         code, aus = befehl(["shutdown", "-r", "+1", "Neustart über die Verwaltungsplattform"], timeout=30)
@@ -675,6 +724,9 @@ class Agent:
                 return              # eine Aktion nach der anderen; der Auftrag kommt beim nächsten Abholen wieder
             self.laufende_aktion = auftrag["id"]
         self.zustand.erledigt_merken(auftrag["id"])
+        with self.zustand.sperre:
+            self.zustand.daten["laufend"] = {"id": auftrag["id"], "aktion": auftrag["aktion"]}
+            self.zustand.speichern()
         try:
             self.plattform.anfrage("/agent/api/auftrag_start", {"id": auftrag["id"]})
         except Exception as e:  # noqa: BLE001
@@ -684,12 +736,37 @@ class Agent:
     def _ausfuehren(self, auftrag):
         log("Führe aus:", auftrag["aktion"], "(Auftrag", auftrag["id"], ")")
         try:
-            ok, meldung, geheim = aktion_ausfuehren(auftrag["aktion"], self.pfade)
+            ok, meldung, geheim = aktion_ausfuehren(auftrag["aktion"], self.pfade, auftrag["id"])
         except Exception as e:  # noqa: BLE001
             ok, meldung, geheim = False, f"Interner Fehler: {e}", None
+        self._abschliessen(auftrag, ok, meldung, geheim)
+
+    def _abschliessen(self, auftrag, ok, meldung, geheim):
         self.ergebnis_melden(auftrag, ok, meldung, geheim)
+        with self.zustand.sperre:
+            self.zustand.daten.pop("laufend", None)
+            self.zustand.speichern()
         with self.sperre:
             self.laufende_aktion = None
+
+    def unterbrochenen_auftrag_melden(self):
+        """Wurde der Agent während einer Aktion neu gestartet (z. B. durch Systemupdates), das Ergebnis nachmelden."""
+        laufend = self.zustand.daten.get("laufend")
+        if not laufend:
+            return
+        auftrag = {"id": laufend["id"], "aktion": laufend["aktion"]}
+        self.laufende_aktion = auftrag["id"]
+        if auftrag["aktion"] == "systemupdates":
+            def nachholen():
+                ok, meldung, _ = systemupdates_abwarten(self.pfade, auftrag["id"])
+                self._abschliessen(auftrag, ok, "(Agent wurde währenddessen neu gestartet)\n" + meldung, None)
+            threading.Thread(target=nachholen, daemon=True).start()
+            return
+        if auftrag["aktion"] == "server_neustart":
+            self._abschliessen(auftrag, True, "Server wurde neu gestartet.", None)
+            return
+        self._abschliessen(auftrag, False, "Der Agent wurde während der Aktion neu gestartet – Ergebnis unbekannt. "
+                                           "Bitte den Status des Servers prüfen.", None)
 
     def ergebnis_melden(self, auftrag, ok, meldung, geheim):
         for versuch in range(10):
@@ -708,6 +785,7 @@ class Agent:
         letzter_bericht = 0
         log(f"Plattform-Agent {AGENT_VERSION} gestartet, Server {self.plattform.server_id}, "
             f"Plattform {self.plattform.url}")
+        self.unterbrochenen_auftrag_melden()
         while True:
             try:
                 if time.time() - letzter_bericht >= bericht_alle:

@@ -10,7 +10,7 @@ on:
 jobs:
   ende-zu-ende:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       ZIEL: /opt/verwaltung
       DC: sudo docker compose -f /opt/verwaltung/docker-compose.yml
@@ -107,7 +107,7 @@ jobs:
           sudo touch /opt/buchhaltung/FEHLER
           echo v1.0.0 | sudo tee /opt/buchhaltung/.installierte_version
           aktion buchhaltung_update fehlgeschlagen
-          aktion systemupdates erfolgreich 400
+          aktion systemupdates erfolgreich 300
           # Neustart: wird eingeleitet (in 1 Minute) – im Test sofort wieder abgebrochen
           aktion server_neustart erfolgreich
           sudo shutdown -c
@@ -149,7 +149,7 @@ jobs:
           test ! -e /etc/plattform-agent
 
       - name: Protokolle bei Fehlern
-        if: failure()
+        if: failure() || cancelled()
         run: |
           $DC ps || true
           $DC logs --tail 100 || true

@@ -48,7 +48,7 @@ def test_agent_bericht_und_aktion(angemeldet, con, tmp_path, monkeypatch):
     monkeypatch.setattr(agent, "buchhaltung_version_abfragen", lambda url=None: (True, "1.0.0", "x"))
     ausgefuehrt = []
     monkeypatch.setattr(agent, "aktion_ausfuehren",
-                        lambda aktion, pfade: ausgefuehrt.append(aktion) or (True, "Sicherung erstellt", None))
+                        lambda aktion, pfade, auftrag_id=None: ausgefuehrt.append(aktion) or (True, "Sicherung erstellt", None))
     a = agent.Agent({"plattform_url": "https://verwaltung.test", "server_id": d["server_id"],
                      "geheimnis": d["geheimnis"], "pfade": _fake_system(tmp_path)})
     a.plattform = ClientPlattform(angemeldet, d["server_id"], d["geheimnis"])
