@@ -77,3 +77,45 @@ Stand: 11.12.2026 · Zielgruppe: Betreiber der Buchhaltungs-Server (keine Progra
 3. **Neue Server aufnehmen** – Einmal-Code in der Oberfläche, ein Befehl auf dem Server installiert und verbindet.
 
 Danach: Einrichtungsskript, GitHub Actions, EINRICHTUNG.md.
+
+---
+
+## 5. Umsetzung und Entscheidungen (Abschlussbericht)
+
+Alle drei Ausbaustufen sind umgesetzt, getestet (61 automatische Tests + Ende-zu-Ende-Test in GitHub Actions auf
+frischem Ubuntu 24.04) und in [EINRICHTUNG.md](EINRICHTUNG.md) beschrieben.
+
+Selbst getroffene Entscheidungen (wo die Vorgabe offen war):
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Werkzeug für Auslastung/Verlauf | Beszel (Hub auf dem Plattform-Server, Agent per ausgehender WebSocket-Verbindung) | sparsam, bewährt, kein offener Port nötig |
+| Warnungen | alle sechs geforderten Warnungen (plus „Buchhaltung antwortet nicht“) kommen aus der Plattform, nicht aus Beszel | eine Stelle, eine E-Mail-Einstellung, deutsche Texte, Sammel-E-Mail, Entwarnung, Erinnerung, Stummschalten |
+| Grenzwerte | Platte 80 %, offline nach 5 Min., Sicherung 48 h, Zertifikat 14 Tage, > 25 Fehlanmeldungen in 24 h, Erinnerung alle 24 h | in der Oberfläche änderbar |
+| Verbindung Agent → Plattform | HTTPS-Abfrage alle 15 s (Aufträge) bzw. 60 s (Bericht) statt Dauerverbindung | einfach, robust, keine Zusatzbibliothek auf den Kundenservern |
+| Signaturen | HMAC-SHA256 je Server (Anfragen, Antworten, Aufträge), Zeitfenster 5 Min., Einmalwerte, Auftrags-Ablauf 10–15 Min., erledigte Aufträge merkt sich der Agent | gegenseitige Prüfung ohne Zusatzbibliotheken; Server-Geheimnisse aus Hauptschlüssel + Salz abgeleitet, nicht in der Datenbank |
+| Rechte des Agenten | läuft als root (nötig für apt, Neustart, Docker), führt aber nur die fest eingebauten sechs Aktionen aus | Vorgabe „feste Liste“; die Plattform selbst hat keinen Zugang |
+| Passwort zurücksetzen | Passwort liegt nach dem Zurücksetzen höchstens 30 Min. in der Plattform-Datenbank, wird beim ersten Anzeigen gelöscht, nie protokolliert | „nur einmal anzeigen“ |
+| Zugriffsstatistik | Agent zählt je Stunde: Seitenaufrufe, App-Zugriffe, Scanner/Bots (aus dem Caddy-Protokoll, Einordnung nach Pfad, Kennung, Status), Anmeldungen, Fehlanmeldungen, App-Verbindungen (aus der Tabelle `protokoll`, nur Spalten id/zeitpunkt/aktion, nur lesend); übertragen werden nur Zahlen, keine IP-Adressen | keine Kundendaten |
+| „Letztes Update“ | Änderungsdatum von `.installierte_version`; Ergebnis des letzten Laufs von `buchhaltung-update.service` (systemd) für „Update fehlgeschlagen“ | ohne Änderung am Kundenserver ermittelbar |
+| Aktion „Update jetzt“ | startet `buchhaltung-update.service` (statt das Skript direkt) | derselbe Weg wie nachts, nie zwei Updates gleichzeitig, Ergebnis im Journal |
+| Aktion „Sicherung erstellen“ | ruft im Container die Sicherungsfunktion der Buchhaltung auf (`rsb.backup.backup_erstellen`) und protokolliert dort `backup_manuell` | gleiche Sicherung wie die tägliche |
+| Aktion „Server neu starten“ | `shutdown -r +1` | Agent kann das Ergebnis vorher noch melden |
+| Zertifikat | Prüfung von außen durch die Plattform (alle 6 h, bei Fehlern stündlich), inkl. Erreichbarkeit von `/version` | sieht, was Kunden sehen |
+| Benutzer der Plattform | Anlegen per Konsolenbefehl; Zwei-Faktor beim ersten Anmelden Pflicht | wenige Benutzer, kein Selbstregistrieren |
+| Bestätigung von Aktionen | Bestätigungsseite für jede Aktion; bei „Passwort zurücksetzen“ und „Server neu starten“ zusätzlich Servername eintippen | Schutz vor Fehlklicks |
+| Datenbank | SQLite (WAL) im Docker-Volume, tägliche Sicherung per systemd-Timer | genügt weit über 20 Server, keine Extra-Kosten |
+| Zugriffs-/Messdaten | Zugriffszähler 90 Tage, Messwerte nur aktueller Stand (Verlauf in Beszel) | schlank |
+| Push-Nachrichten | nicht umgesetzt, Schnittstelle vorbereitet (`plattform/benachrichtigung.py`, z. B. ntfy) | Vorgabe „später evtl.“ |
+| Weitere Anbieter/Terraform | nicht umgesetzt; Spalte `anbieter` je Server und Schnittstelle `plattform/anbieter/` | Vorgabe „vorsehen, nicht umsetzen“ |
+| Kundenserver-Test in CI | Attrappe (`ci/kunde-attrappe/`) statt der echten Buchhaltung | das Buchhaltungs-Repository wird nur gelesen, nicht verändert; Attrappe bildet Befehle, Dateien und Ausgaben nach |
+
+Offene Punkte / Grenzen:
+
+* Der Beszel-Agent wird nur installiert, wenn `BESZEL_SCHLUESSEL` und `BESZEL_TOKEN` gesetzt sind; die Beszel-Einrichtung
+  (Konto, Universal-Token) ist ein einmaliger Handgriff in der Beszel-Oberfläche. Die Bezeichnungen der Menüpunkte
+  können je nach Beszel-Version leicht abweichen.
+* Die Aktion „Systemupdates“ spielt alle Updates ein (`apt upgrade`); einen Neustart löst sie nicht aus – „Neustart
+  nötig“ zeigt die Übersicht.
+* Der Ende-zu-Ende-Test bricht den eingeleiteten Server-Neustart sofort wieder ab (`shutdown -c`), um die
+  Test-Maschine nicht neu zu starten.

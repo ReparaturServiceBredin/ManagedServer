@@ -209,15 +209,28 @@ def anmelden():
         return jsonify(fehler="Code ungültig, abgelaufen oder schon benutzt."), 403
     cfg = current_app.config
     antwort = {
+        **beszel_einstellungen(),
         "server_id": server_id,
         "geheimnis": signatur.server_geheimnis(cfg["HAUPTSCHLUESSEL"], server_id, salz),
         "plattform_url": cfg["PLATTFORM_URL"],
         "name": eintrag["name"],
     }
-    if cfg.get("BESZEL_URL") and cfg.get("BESZEL_SCHLUESSEL") and cfg.get("BESZEL_TOKEN"):
-        antwort["beszel"] = {"hub_url": cfg["BESZEL_URL"], "schluessel": cfg["BESZEL_SCHLUESSEL"],
-                             "token": cfg["BESZEL_TOKEN"]}
     return jsonify(antwort)
+
+
+def beszel_einstellungen():
+    cfg = current_app.config
+    if cfg.get("BESZEL_URL") and cfg.get("BESZEL_SCHLUESSEL") and cfg.get("BESZEL_TOKEN"):
+        return {"beszel": {"hub_url": cfg["BESZEL_URL"], "schluessel": cfg["BESZEL_SCHLUESSEL"],
+                           "token": cfg["BESZEL_TOKEN"]}}
+    return {}
+
+
+@bp.post("/api/beszel")
+def beszel():
+    """Beszel-Einstellungen für schon verbundene Server (Installationsskript ohne Code erneut ausführen)."""
+    _signierte_anfrage()
+    return _antwort(beszel_einstellungen())
 
 
 # ------------------------------------------------------------------------------------------------- Dateien

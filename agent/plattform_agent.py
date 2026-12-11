@@ -732,6 +732,17 @@ def main(argv=None):
         return 0
     konfig = konfig_laden()
     agent = Agent(konfig)
+    if argv and argv[0] == "--beszel-holen":
+        # Beszel-Einstellungen von der Plattform holen (für schon verbundene Server)
+        b = agent.plattform.anfrage("/agent/api/beszel", {}).get("beszel")
+        if not b:
+            print("Auf der Plattform ist Beszel nicht eingerichtet (BESZEL_SCHLUESSEL/BESZEL_TOKEN).")
+            return 1
+        ziel = Path(KONFIG_DATEI).parent / "beszel.env"
+        ziel.write_text(f"HUB_URL={b['hub_url']}\nTOKEN={b['token']}\nKEY=\"{b['schluessel']}\"\n")
+        os.chmod(ziel, 0o600)
+        print("Beszel-Einstellungen gespeichert.")
+        return 0
     if argv and argv[0] == "--test":
         # Probelauf neben dem laufenden Dienst: Zugriffszähler und apt-Prüfung überlassen wir dem Dienst
         agent.apt_zeit = time.time()

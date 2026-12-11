@@ -104,3 +104,13 @@ def test_installationsdateien(client):
     r = client.get("/agent/installieren.sh")
     assert r.status_code == 200 and b"https://verwaltung.test" in r.data and b"__PLATTFORM_URL__" not in r.data
     assert b"ERLAUBTE_AKTIONEN" in client.get("/agent/plattform_agent.py").data
+
+
+def test_beszel_einstellungen(client, con, app):
+    sim, d = server_aufnehmen(client, con)
+    assert "beszel" not in d
+    assert sim.senden("/agent/api/beszel", {}).get_json() == {}
+    app.config.update(BESZEL_URL="https://beszel.v", BESZEL_SCHLUESSEL="ssh-ed25519 AAA", BESZEL_TOKEN="tok")
+    assert sim.senden("/agent/api/beszel", {}).get_json()["beszel"]["token"] == "tok"
+    _, d2 = server_aufnehmen(client, con, "Zweiter")
+    assert d2["beszel"]["hub_url"] == "https://beszel.v"

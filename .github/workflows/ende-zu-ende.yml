@@ -135,7 +135,7 @@ jobs:
 
       - name: Einrichtungsskript erneut ausführen (gefahrlos, Daten bleiben)
         run: |
-          sudo PLATTFORM_DOMAIN=localhost NICHT_INTERAKTIV=1 OHNE_SYSTEMUPDATE=1 ZIEL="$ZIEL" \
+          sudo PLATTFORM_DOMAIN=localhost NICHT_INTERAKTIV=1 OHNE_SYSTEMUPDATE=1 TROTZ_BUCHHALTUNG=1 ZIEL="$ZIEL" \
             bash skripte/plattform-einrichten.sh | tee zweiter-lauf.log
           grep -q "unverändert (Benutzer admin gibt es schon)" zweiter-lauf.log
           $DC exec -T plattform python -m plattform.cli server | grep -q CI-Kunde

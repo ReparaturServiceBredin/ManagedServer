@@ -13,7 +13,8 @@
 #
 #  Ohne Rückfragen (z. B. für automatische Tests): alle Angaben als Umgebungsvariablen und NICHT_INTERAKTIV=1, etwa
 #    PLATTFORM_DOMAIN=verwaltung.example.de WARN_EMPFAENGER=ich@example.de NICHT_INTERAKTIV=1 bash plattform-einrichten.sh
-#  Weitere Schalter: OHNE_SYSTEMUPDATE=1, OHNE_FIREWALL=1, REPO_URL=…, BRANCH=…, ZIEL=/opt/verwaltung
+#  Weitere Schalter: OHNE_SYSTEMUPDATE=1, OHNE_FIREWALL=1, REPO_URL=…, BRANCH=…, ZIEL=/opt/verwaltung,
+#  TROTZ_BUCHHALTUNG=1 (nur für Tests: Plattform und Kundenserver-Attrappe auf derselben Maschine)
 # =====================================================================================================
 # shellcheck disable=SC1111  # deutsche Anführungszeichen in Texten sind gewollt
 set -euo pipefail
@@ -55,7 +56,7 @@ env_lesen() { grep -E "^$1=" "$ZIEL/.env" 2>/dev/null | head -1 | cut -d= -f2- |
 # shellcheck source=/dev/null
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || gelb "Hinweis: gebaut für Ubuntu 24.04/26.04, gefunden: ${PRETTY_NAME:-unbekannt}. Es wird trotzdem versucht."
-if [ -d /opt/buchhaltung ]; then
+if [ -d /opt/buchhaltung ] && [ -z "${TROTZ_BUCHHALTUNG:-}" ]; then
   gelb "ACHTUNG: Auf diesem Server liegt eine Buchhaltung (/opt/buchhaltung). Die Plattform gehört auf einen EIGENEN Server."
   [ "$(frage 'Trotzdem fortfahren? (j/n)' n)" = j ] || exit 1
 fi

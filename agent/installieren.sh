@@ -95,6 +95,11 @@ PY
   chmod 600 "$KONF"
 fi
 
+# Schon verbundener Server: Beszel-Einstellungen nachträglich holen (falls inzwischen auf der Plattform eingerichtet)
+if [ -f "$KONF" ] && [ ! -f "$ETC/beszel.env" ] && [ -z "${OHNE_BESZEL:-}" ]; then
+  python3 "$LIB/plattform_agent.py" --beszel-holen || true
+fi
+
 # ------------------------------------------------------------------------------------------ Dienst
 cat > /etc/systemd/system/plattform-agent.service <<'EOF'
 [Unit]
