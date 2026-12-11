@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Abhängigkeiten installieren
+        run: pip install -r requirements-dev.txt
+      - name: Tests
+        run: python -m pytest -q
+      - name: Agent braucht nur die Standardbibliothek (System-Python von Ubuntu)
+        run: |
+          /usr/bin/python3 -I agent/plattform_agent.py --version
+          /usr/bin/python3 -I -c "import ast, sys; baum = ast.parse(open('agent/plattform_agent.py').read()); \
+          mods = {a.name.split('.')[0] for n in ast.walk(baum) if isinstance(n, ast.Import) for a in n.names} | \
+          {n.module.split('.')[0] for n in ast.walk(baum) if isinstance(n, ast.ImportFrom) and n.module}; \
+          fremd = mods - set(sys.stdlib_module_names); print('Fremde Module:', fremd); sys.exit(1 if fremd else 0)"
+      - name: Shell-Skripte prüfen
+        run: shellcheck skripte/*.sh agent/*.sh ci/kunde-attrappe/einrichten.sh ci/kunde-attrappe/buchhaltung-*
+      - name: Docker-Compose-Datei prüfen
+        run: |
+          cp .env.example .env
+          sed -i 's/^PLATTFORM_SCHLUESSEL=.*/PLATTFORM_SCHLUESSEL=0123456789abcdef0123456789abcdef/' .env
+          docker compose config --quiet

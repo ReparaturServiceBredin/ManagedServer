@@ -497,9 +497,9 @@ def aktion_ausfuehren(aktion, pfade):
         return False, "Aktion nicht erlaubt", None
 
     if aktion == "buchhaltung_update":
-        start = utc_jetzt().strftime("%Y-%m-%d %H:%M:%S")
+        start = f"@{int(time.time()) - 1}"
         code, aus = befehl(["systemctl", "start", "buchhaltung-update.service"], timeout=1800)
-        _, protokoll = befehl(["journalctl", "-u", "buchhaltung-update.service", "--since", start, "--utc",
+        _, protokoll = befehl(["journalctl", "-u", "buchhaltung-update.service", "--since", start,
                                "-o", "cat", "--no-pager"], timeout=30)
         meldung = (protokoll or aus or "").strip()
         return code == 0, meldung[-3000:] or ("Update fertig." if code == 0 else "Update fehlgeschlagen."), None

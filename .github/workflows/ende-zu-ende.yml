@@ -1,0 +1,157 @@
+# Ende-zu-Ende-Test auf einem frischen Ubuntu: Plattform mit dem Einrichtungsskript aufsetzen, eine
+# Kundenserver-Attrappe auf derselben Maschine verbinden (Agent-Installationsskript mit Einmal-Code),
+# alle Aktionen ausführen, Warnungen per E-Mail (Test-Mailserver Mailpit) und die Oberfläche über HTTPS prüfen.
+name: Ende-zu-Ende
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  ende-zu-ende:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ZIEL: /opt/verwaltung
+      DC: sudo docker compose -f /opt/verwaltung/docker-compose.yml
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Programm bereitstellen (statt git clone – getestet wird genau dieser Stand)
+        run: |
+          sudo mkdir -p "$ZIEL"
+          sudo rsync -a --exclude .git ./ "$ZIEL/"
+          # E-Mail-Versand an den Test-Mailserver (Mailpit) – vor dem ersten Start eintragen
+          sudo cp "$ZIEL/.env.example" "$ZIEL/.env"
+          sudo sed -i -e 's/^SMTP_HOST=.*/SMTP_HOST=mailpit/' -e 's/^SMTP_PORT=.*/SMTP_PORT=1025/' \
+            -e 's/^SMTP_VERSCHLUESSELUNG=.*/SMTP_VERSCHLUESSELUNG=keine/' \
+            -e 's/^SMTP_ABSENDER=.*/SMTP_ABSENDER=Server-Verwaltung <warnung@example.de>/' \
+            -e 's/^WARN_EMPFAENGER=.*/WARN_EMPFAENGER=betreiber@example.de/' "$ZIEL/.env"
+
+      - name: Plattform einrichten (skripte/plattform-einrichten.sh)
+        run: |
+          sudo PLATTFORM_DOMAIN=localhost NICHT_INTERAKTIV=1 OHNE_SYSTEMUPDATE=1 ZIEL="$ZIEL" \
+            bash skripte/plattform-einrichten.sh | tee einrichten.log
+          PW=$(grep -oP '^\s+Passwort: \K\S+' einrichten.log)
+          test -n "$PW"
+          echo "::add-mask::$PW"
+          echo "ADMIN_PW=$PW" >> "$GITHUB_ENV"
+          sudo ufw status | grep -q "Status: active"
+
+      - name: Lokale Zertifizierungsstelle von Caddy vertrauen (nur Test – im Betrieb Let's Encrypt)
+        run: |
+          for _ in $(seq 1 30); do $DC cp caddy:/data/caddy/pki/authorities/local/root.crt /tmp/caddy.crt && break; sleep 2; done
+          sudo cp /tmp/caddy.crt /usr/local/share/ca-certificates/caddy-lokal.crt
+          sudo update-ca-certificates
+          for _ in $(seq 1 30); do curl -fsS https://localhost/gesund && break; sleep 2; done
+          curl -fsS https://localhost/gesund
+          curl -fsS -o /dev/null -w "Beszel: %{http_code}\n" --resolve beszel.localhost:443:127.0.0.1 https://beszel.localhost/
+
+      - name: Test-Mailserver starten
+        run: |
+          NETZ=$(sudo docker network ls --format '{{.Name}}' | grep -E '^verwaltung_default$')
+          sudo docker run -d --name mailpit --network "$NETZ" -p 127.0.0.1:8025:8025 axllent/mailpit
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null && break; sleep 1; done
+
+      - name: Kundenserver-Attrappe einrichten
+        run: sudo bash ci/kunde-attrappe/einrichten.sh
+
+      - name: Server verbinden (Einmal-Code + Agent-Installationsskript)
+        run: |
+          CODE=$($DC exec -T plattform python -m plattform.cli code "CI-Kunde" | tr -d '\r')
+          echo "Code: $CODE"
+          curl -fsSL https://localhost/agent/installieren.sh | sudo bash -s -- "$CODE"
+          # Der Code ist danach verbraucht
+          if curl -fsS -X POST -H 'Content-Type: application/json' -d "{\"code\":\"$CODE\"}" https://localhost/agent/api/anmelden; then
+            echo "Code hätte verbraucht sein müssen"; exit 1
+          fi
+          systemctl is-active plattform-agent
+
+      - name: Bericht des Servers kommt an
+        run: |
+          for _ in $(seq 1 40); do
+            $DC exec -T plattform python -m plattform.cli server > server.json
+            python3 - <<'PY' && break
+          import json, sys
+          s = json.load(open("server.json"))[0]
+          b = s["bericht"] or {}
+          bh = b.get("buchhaltung") or {}
+          sys.exit(0 if bh.get("laeuft") == "1.0.0" and b.get("platte_gesamt") and b.get("adresse") == "kunde-test.example.de" else 1)
+          PY
+            sleep 3
+          done
+          python3 -c "import json; s=json.load(open('server.json'))[0]; print(json.dumps(s, indent=1)[:3000]); assert s['bericht']['buchhaltung']['laeuft'] == '1.0.0'"
+
+      - name: Aktionen ausführen
+        run: |
+          aktion() {
+            local id status
+            id=$($DC exec -T plattform python -m plattform.cli aktion 1 "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["auftrag"])')
+            for _ in $(seq 1 ${3:-120}); do
+              $DC exec -T plattform python -m plattform.cli auftrag "$id" > auftrag.json
+              status=$(python3 -c 'import json; print(json.load(open("auftrag.json"))["status"])')
+              case "$status" in erfolgreich|fehlgeschlagen) break ;; esac
+              sleep 3
+            done
+            echo "== $1: $status"; python3 -c 'import json; print(json.load(open("auftrag.json")).get("meldung"))'
+            [ "$status" = "$2" ] || { echo "Erwartet: $2"; exit 1; }
+          }
+          aktion sicherung_erstellen erfolgreich
+          ls /opt/buchhaltung/daten/backups/backup_*.zip
+          aktion container_neustart erfolgreich
+          aktion passwort_zuruecksetzen erfolgreich
+          aktion buchhaltung_update erfolgreich
+          test "$(cat /opt/buchhaltung/.installierte_version)" = v1.1.0
+          curl -fsS http://127.0.0.1:5000/version | grep -q '"1.1.0"'
+          # Fehlgeschlagenes Update (Attrappe scheitert, wenn FEHLER existiert) → Aktion „fehlgeschlagen“
+          sudo touch /opt/buchhaltung/FEHLER
+          echo v1.0.0 | sudo tee /opt/buchhaltung/.installierte_version
+          aktion buchhaltung_update fehlgeschlagen
+          aktion systemupdates erfolgreich 400
+          # Neustart: wird eingeleitet (in 1 Minute) – im Test sofort wieder abgebrochen
+          aktion server_neustart erfolgreich
+          sudo shutdown -c
+          echo "Neustart abgebrochen (nur Test)."
+
+      - name: Warnungen per E-Mail
+        run: |
+          sudo systemctl restart plattform-agent      # sofort frischen Bericht senden
+          sleep 8
+          $DC exec -T plattform python -m plattform.cli pruefen
+          $DC exec -T plattform python -m plattform.cli server | python3 -c '
+          import json, sys
+          w = set(json.load(sys.stdin)[0]["warnungen"])
+          print("Offene Warnungen:", w)
+          assert {"update", "anmeldungen"} <= w, w'
+          curl -fsS http://127.0.0.1:8025/api/v1/messages > mails.json
+          python3 -c '
+          import json
+          m = json.load(open("mails.json"))["messages"]
+          print([x["Subject"] for x in m])
+          assert any("Warnung" in x["Subject"] for x in m), "keine Warn-E-Mail angekommen"'
+
+      - name: Oberfläche über HTTPS (Anmeldung mit Zwei-Faktor, Sperre)
+        run: python3 ci/oberflaeche_pruefen.py https://localhost admin "$ADMIN_PW" CI-Kunde
+
+      - name: Einrichtungsskript erneut ausführen (gefahrlos, Daten bleiben)
+        run: |
+          sudo PLATTFORM_DOMAIN=localhost NICHT_INTERAKTIV=1 OHNE_SYSTEMUPDATE=1 ZIEL="$ZIEL" \
+            bash skripte/plattform-einrichten.sh | tee zweiter-lauf.log
+          grep -q "unverändert (Benutzer admin gibt es schon)" zweiter-lauf.log
+          $DC exec -T plattform python -m plattform.cli server | grep -q CI-Kunde
+          sudo /usr/local/bin/verwaltung-sicherung
+          ls "$ZIEL"/sicherungen/plattform_*.db.gz
+
+      - name: Agent entfernen
+        run: |
+          sudo plattform-agent-entfernen
+          if systemctl is-active plattform-agent; then exit 1; fi
+          test ! -e /etc/plattform-agent
+
+      - name: Protokolle bei Fehlern
+        if: failure()
+        run: |
+          $DC ps || true
+          $DC logs --tail 100 || true
+          sudo journalctl -u plattform-agent -n 100 --no-pager || true
+          sudo journalctl -u buchhaltung-update -n 50 --no-pager || true
