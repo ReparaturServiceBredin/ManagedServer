@@ -4,6 +4,9 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    # Eigener Webserver nur auf einem eigenen Plattform-Server. Läuft die Plattform neben der Buchhaltung, übernimmt
+    # deren Caddy (auf dem Server installiert) HTTPS – dann fehlt „caddy“ in COMPOSE_PROFILES.
+    profiles: ["caddy"]
     ports:
       - "80:80"
       - "443:443"
@@ -26,6 +29,8 @@ services:
       - ./daten/plattform:/daten
     expose:
       - "8000"
+    ports:
+      - "127.0.0.1:${PLATTFORM_PORT:-8100}:8000"   # nur lokal – für den Caddy des Servers (Betrieb neben Buchhaltung)
 
   waechter:
     build: .
@@ -53,6 +58,8 @@ services:
       - ./daten/beszel:/beszel_data
     expose:
       - "8090"
+    ports:
+      - "127.0.0.1:${BESZEL_PORT:-8190}:8090"
 
 volumes:
   caddy_daten:

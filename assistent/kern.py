@@ -35,6 +35,10 @@ class Fehler(Exception):
     """Fehler mit verständlicher Meldung für die Oberfläche."""
 
 
+class BuchhaltungGefunden(Fehler):
+    """Auf dem Server läuft eine Buchhaltung – die Plattform kann daneben laufen (nach Rückfrage)."""
+
+
 class FingerabdruckFehler(Fehler):
     """Der Server meldet sich mit einem anderen SSH-Fingerabdruck als beim letzten Mal."""
 
@@ -186,12 +190,20 @@ def plattform_einrichten(v, adresse="", warn_email="", ausgabe=None, skript_pfad
     umgebung = {"NICHT_INTERAKTIV": "1", "PLATTFORM_DOMAIN": adresse.strip(), "WARN_EMPFAENGER": warn_email.strip(),
                 "STAND": STAND}
     umgebung.update(zusatz or {})
-    if not umgebung.get("TROTZ_BUCHHALTUNG"):
+    if not (umgebung.get("TROTZ_BUCHHALTUNG") or umgebung.get("NEBEN_BUCHHALTUNG")):
         _, buchhaltung = v.ausfuehren("test -d /opt/buchhaltung && echo ja || echo nein", pruefen=False)
         if buchhaltung.strip().endswith("ja"):
-            raise Fehler(f"Auf {v.host} läuft die Buchhaltung eines Kunden (/opt/buchhaltung). Die Plattform gehört auf "
-                         "einen EIGENEN kleinen Server (z. B. IONOS VPS XS). Bitte oben die IP-Adresse des "
-                         "Plattform-Servers eintragen – Kundenserver werden unter „3 · Kundenserver“ verbunden.")
+            _, env = v.ausfuehren(f"cat {ZIEL}/.env 2>/dev/null", pruefen=False)
+            profile = env_lesen(env, "COMPOSE_PROFILES")
+            if env_lesen(env, "PLATTFORM_DOMAIN") and "COMPOSE_PROFILES=" in env and "caddy" not in profile.split(","):
+                umgebung["NEBEN_BUCHHALTUNG"] = "1"     # läuft schon neben der Buchhaltung → einfach aktualisieren
+            else:
+                raise BuchhaltungGefunden(
+                    f"Auf {v.host} läuft bereits die Buchhaltung. Die Plattform kann dort einfach mitlaufen – "
+                    "ohne zusätzlichen Server und ohne Mehrkosten. Die Buchhaltung bleibt unverändert erreichbar, die "
+                    "Plattform bekommt eine eigene Adresse.\n\nEinziger Nachteil: Fällt genau dieser Server aus, "
+                    "kann die Plattform darüber keine Warnung schicken. Später lässt sie sich jederzeit auf einen "
+                    "eigenen Server umziehen.")
     env_teil = " ".join(f"{k}={shlex.quote(w)}" for k, w in umgebung.items() if w)
     if skript_pfad:
         holen = ""

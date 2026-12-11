@@ -101,6 +101,8 @@ class Api:
             ergebnis = arbeit() or {}
             ergebnis["ok"] = True
             return ergebnis
+        except kern.BuchhaltungGefunden as e:
+            return {"ok": False, "fehler": str(e), "buchhaltung": True}
         except kern.FingerabdruckFehler as e:
             self._ausgabe(f"FEHLER: {e}")
             return {"ok": False, "fehler": str(e), "fingerabdruck": e.host}
@@ -136,7 +138,11 @@ class Api:
     def plattform_einrichten(self, d):
         def arbeit():
             with self._plattform(d) as v:
-                z = kern.plattform_einrichten(v, d.get("adresse", ""), d.get("warn_email", ""), ausgabe=self._ausgabe)
+                zusatz = {"NEBEN_BUCHHALTUNG": "1"} if d.get("neben") else None
+                z = kern.plattform_einrichten(v, d.get("adresse", ""), d.get("warn_email", ""), ausgabe=self._ausgabe,
+                                              zusatz=zusatz)
+            if d.get("neben"):
+                d["adresse"] = z.get("domain") or ""
             merk = self._merken(plattform_ip=d["plattform_ip"].strip(),
                                 plattform_benutzer=(d.get("plattform_benutzer") or "root").strip(),
                                 adresse=d.get("adresse", "").strip(), warn_email=d.get("warn_email", "").strip(),

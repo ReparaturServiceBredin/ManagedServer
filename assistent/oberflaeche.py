@@ -172,6 +172,9 @@ class Assistent(tk.Tk):
             try:
                 ergebnis = arbeit()
                 self.nachrichten.put(("fertig", (titel, None, ergebnis)))
+            except kern.BuchhaltungGefunden as e:
+                self.nachrichten.put(("fertig", (titel, None, None)))
+                self.nachrichten.put(("aufruf", lambda: self._daneben_fragen(e)))
             except kern.FingerabdruckFehler as e:
                 self.nachrichten.put(("fertig", (titel, str(e), None)))
                 self.nachrichten.put(("aufruf", lambda: self._fingerabdruck_fragen(e)))
@@ -205,10 +208,15 @@ class Assistent(tk.Tk):
         kern.merkliste_speichern(self.merk)
 
     # ------------------------------------------------------------------------------------------ Aktionen
-    def plattform_einrichten(self):
+    def _daneben_fragen(self, e):
+        if messagebox.askyesno("Neben der Buchhaltung einrichten?", str(e)):
+            self.plattform_einrichten(neben=True)
+
+    def plattform_einrichten(self, neben=False):
         def arbeit():
             with self._plattform() as v:
-                zugang = kern.plattform_einrichten(v, self.adresse.get(), self.warn.get(), ausgabe=self.schreiben)
+                zugang = kern.plattform_einrichten(v, self.adresse.get(), self.warn.get(), ausgabe=self.schreiben,
+                                                   zusatz={"NEBEN_BUCHHALTUNG": "1"} if neben else None)
             self._merken(plattform_ip=self.p_ip.get(), plattform_benutzer=self.p_benutzer.get(),
                          adresse=self.adresse.get(), warn_email=self.warn.get())
             return lambda: ZugangsFenster(self, zugang)

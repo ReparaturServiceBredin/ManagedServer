@@ -13,6 +13,8 @@
 #
 #  Ohne Rückfragen (z. B. für automatische Tests): alle Angaben als Umgebungsvariablen und NICHT_INTERAKTIV=1, etwa
 #    PLATTFORM_DOMAIN=verwaltung.example.de WARN_EMPFAENGER=ich@example.de NICHT_INTERAKTIV=1 bash plattform-einrichten.sh
+#  NEBEN_BUCHHALTUNG=1: Plattform zusätzlich auf einem Kundenserver betreiben (kein zweiter Server nötig). Sie benutzt
+#  dann dessen Caddy mit einer eigenen Adresse (verwaltung.<…>); die Buchhaltung bleibt unverändert.
 #  Weitere Schalter: OHNE_SYSTEMUPDATE=1, OHNE_FIREWALL=1, REPO_URL=…, BRANCH=…, STAND=<Commit>, ZIEL=/opt/verwaltung,
 #  TROTZ_BUCHHALTUNG=1 (nur für Tests: Plattform und Kundenserver-Attrappe auf derselben Maschine)
 # =====================================================================================================
@@ -58,7 +60,13 @@ env_lesen() { grep -E "^$1=" "$ZIEL/.env" 2>/dev/null | head -1 | cut -d= -f2- |
 # shellcheck source=/dev/null
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || gelb "Hinweis: gebaut für Ubuntu 24.04/26.04, gefunden: ${PRETTY_NAME:-unbekannt}. Es wird trotzdem versucht."
-if [ -d /opt/buchhaltung ] && [ -z "${TROTZ_BUCHHALTUNG:-}" ]; then
+NEBEN="${NEBEN_BUCHHALTUNG:-}"
+CADDYFILE=/etc/caddy/Caddyfile
+if [ -n "$NEBEN" ]; then
+  if [ ! -f "$CADDYFILE" ] || ! command -v caddy >/dev/null 2>&1; then
+    rot "NEBEN_BUCHHALTUNG: Auf diesem Server fehlt der Webserver Caddy der Buchhaltung ($CADDYFILE)."; exit 1
+  fi
+elif [ -d /opt/buchhaltung ] && [ -z "${TROTZ_BUCHHALTUNG:-}" ]; then
   gelb "ACHTUNG: Auf diesem Server liegt eine Buchhaltung (/opt/buchhaltung). Die Plattform gehört auf einen EIGENEN Server."
   [ "$(frage 'Trotzdem fortfahren? (j/n)' n)" = j ] || exit 1
 fi
@@ -134,11 +142,25 @@ else
   echo "Adresse der Plattform: eigene Subdomain (z. B. verwaltung.example.de – DNS-Einträge Typ A für diese UND für"
   echo "beszel.verwaltung.example.de müssen auf $IP zeigen) oder leer lassen für eine kostenlose Adresse aus der IP."
   DOMAIN=$(frage "Adresse" "")
-  [ -n "$DOMAIN" ] || DOMAIN="$(echo "$IP" | tr . -).sslip.io"
 fi
 DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN%%/*}"
+if [ -z "$DOMAIN" ]; then
+  if [ -n "$NEBEN" ]; then DOMAIN="verwaltung.$(echo "$IP" | tr . -).sslip.io"; else DOMAIN="$(echo "$IP" | tr . -).sslip.io"; fi
+fi
+if [ -n "$NEBEN" ]; then
+  # Die Adresse darf nicht schon der Buchhaltung gehören (sonst würde Caddy die Konfiguration ablehnen)
+  if grep -v '^[[:space:]]*#' "$CADDYFILE" | grep -qE "(^|[[:space:],])$(printf '%s' "$DOMAIN" | sed 's/\./\\./g')([[:space:],{]|$)"; then
+    gelb "Die Adresse $DOMAIN gehört schon der Buchhaltung – verwende verwaltung.$DOMAIN."
+    DOMAIN="verwaltung.$DOMAIN"
+  fi
+fi
 env_setzen PLATTFORM_DOMAIN "$DOMAIN"
 echo "Verwende: https://$DOMAIN"
+# Webserver: eigener Caddy-Container – oder der vorhandene Caddy der Buchhaltung
+PROFILE="$(env_lesen COMPOSE_PROFILES)"
+PROFILE="$(echo ",$PROFILE," | sed 's/,caddy,/,/g; s/^,*//; s/,*$//')"
+if [ -z "$NEBEN" ]; then PROFILE="caddy${PROFILE:+,$PROFILE}"; fi
+env_setzen COMPOSE_PROFILES "$PROFILE"
 
 # Beszel (Diagramme) richtet sich selbst ein: Konto beim ersten Start, Schlüssel und Token holt die Plattform.
 if [ -z "$(env_lesen BESZEL_PASSWORT)" ] && [ ! -f daten/beszel/data.db ]; then
@@ -211,6 +233,77 @@ systemctl daemon-reload
 systemctl enable --now verwaltung-sicherung.timer >/dev/null 2>&1
 gruen "Tägliche Sicherung der Plattform-Datenbank nach $ZIEL/sicherungen."
 
+# Neben der Buchhaltung: eigene Adresse im vorhandenen Caddy (eigene Datei, per „import“ eingebunden)
+if [ -n "$NEBEN" ]; then
+  PORT_P="$(env_lesen PLATTFORM_PORT)"; PORT_B="$(env_lesen BESZEL_PORT)"
+  cat > /etc/caddy/verwaltung.caddy <<EOF
+# Server-Verwaltung (von plattform-einrichten.sh angelegt). Die Buchhaltung steht in /etc/caddy/Caddyfile.
+$DOMAIN {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:${PORT_P:-8100}
+}
+
+beszel.$DOMAIN {
+	encode gzip
+	reverse_proxy 127.0.0.1:${PORT_B:-8190}
+}
+EOF
+  # Sorgt dafür, dass die Einbindung erhalten bleibt, auch wenn die Buchhaltung ihr Caddyfile neu schreibt.
+  cat > /usr/local/bin/verwaltung-caddy-einbinden <<'SKRIPT'
+#!/usr/bin/env bash
+# Bindet /etc/caddy/verwaltung.caddy in den Caddy der Buchhaltung ein – nur wenn die Prüfung klappt.
+set -uo pipefail
+C=/etc/caddy/Caddyfile
+ZEILE="import /etc/caddy/verwaltung.caddy"
+[ -f /etc/caddy/verwaltung.caddy ] || exit 0
+grep -qxF "$ZEILE" "$C" && exit 0
+cp -p "$C" "$C.vor-verwaltung"
+printf '
+%s
+' "$ZEILE" >> "$C"
+if caddy validate --config "$C" --adapter caddyfile >/dev/null 2>&1; then
+  systemctl reload caddy || systemctl restart caddy
+  echo "Server-Verwaltung in Caddy eingebunden."
+else
+  cp -p "$C.vor-verwaltung" "$C"
+  echo "Caddy lehnt die Einbindung ab – zurückgenommen, die Buchhaltung bleibt unverändert." >&2
+  exit 1
+fi
+SKRIPT
+  chmod 755 /usr/local/bin/verwaltung-caddy-einbinden
+  cat > /etc/systemd/system/verwaltung-caddy.service <<'EOF'
+[Unit]
+Description=Server-Verwaltung: Adresse im Caddy der Buchhaltung einbinden
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/verwaltung-caddy-einbinden
+EOF
+  cat > /etc/systemd/system/verwaltung-caddy.path <<'EOF'
+[Unit]
+Description=Server-Verwaltung: Caddyfile der Buchhaltung beobachten
+
+[Path]
+PathChanged=/etc/caddy/Caddyfile
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  if ! /usr/local/bin/verwaltung-caddy-einbinden; then
+    rot "Die Adresse konnte nicht im Webserver eingetragen werden. Die Buchhaltung läuft unverändert weiter."
+    exit 1
+  fi
+  # Adresse geändert? Neu laden, damit Caddy die aktuelle verwaltung.caddy liest
+  caddy validate --config "$CADDYFILE" --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy
+  systemctl enable --now verwaltung-caddy.path >/dev/null 2>&1
+  gruen "Plattform im Webserver der Buchhaltung eingebunden (eigene Adresse, Buchhaltung unverändert)."
+fi
+
 # ------------------------------------------------------------------------------------------ HTTPS
 titel "5/5 HTTPS prüfen"
 printf 'Warte auf das Zertifikat '
@@ -221,7 +314,11 @@ for _ in $(seq 1 40); do
 done
 echo
 if [ -n "$OK" ]; then gruen "HTTPS aktiv: https://$DOMAIN"; else
-  gelb "HTTPS antwortet noch nicht. Häufig nur eine Frage von Minuten (DNS). Prüfen: cd $ZIEL && docker compose logs caddy --tail 30"
+  if [ -n "$NEBEN" ]; then
+    gelb "HTTPS antwortet noch nicht. Häufig nur eine Frage von Minuten (DNS). Prüfen: journalctl -u caddy -n 30"
+  else
+    gelb "HTTPS antwortet noch nicht. Häufig nur eine Frage von Minuten (DNS). Prüfen: cd $ZIEL && docker compose logs caddy --tail 30"
+  fi
 fi
 
 # ------------------------------------------------------------------------------------------ Ergebnis

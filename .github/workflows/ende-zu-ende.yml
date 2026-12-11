@@ -209,3 +209,86 @@ jobs:
           $DC logs --tail 100 || true
           sudo journalctl -u plattform-agent -n 100 --no-pager || true
           sudo journalctl -u buchhaltung-update -n 50 --no-pager || true
+
+  # Plattform auf demselben Server wie die Buchhaltung (kein zweiter Server): benutzt den Caddy der Buchhaltung.
+  # Prüft vor allem: Die Buchhaltung des Kunden bleibt unter ihrer Adresse erreichbar und unverändert.
+  neben-buchhaltung:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ZIEL: /opt/verwaltung
+      DC: sudo docker compose -f /opt/verwaltung/docker-compose.yml
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kundenserver nachstellen (Buchhaltung + Caddy wie vom Buchhaltungs-Skript)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq caddy
+          sudo bash ci/kunde-attrappe/einrichten.sh
+          printf 'kunde.localhost {\n\tencode gzip\n\treverse_proxy 127.0.0.1:5000\n}\n' | sudo tee /etc/caddy/Caddyfile
+          sudo systemctl restart caddy
+          printf '127.0.0.1 verwaltung.localhost beszel.verwaltung.localhost kunde.localhost\n' | sudo tee -a /etc/hosts
+          for _ in $(seq 1 30); do sudo test -f /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt && break; sleep 2; done
+          sudo cp /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt /usr/local/share/ca-certificates/caddy-lokal.crt
+          sudo update-ca-certificates
+          for _ in $(seq 1 30); do curl -fsS https://kunde.localhost/version && break; sleep 2; done
+          sudo cp /etc/caddy/Caddyfile /tmp/Caddyfile.kunde
+          free -m
+
+      - name: Plattform daneben einrichten (NEBEN_BUCHHALTUNG=1)
+        run: |
+          sudo mkdir -p "$ZIEL" && sudo rsync -a --exclude .git ./ "$ZIEL/"
+          sudo cp "$ZIEL/.env.example" "$ZIEL/.env"
+          sudo NEBEN_BUCHHALTUNG=1 PLATTFORM_DOMAIN=verwaltung.localhost NICHT_INTERAKTIV=1 OHNE_SYSTEMUPDATE=1 \
+            ZIEL="$ZIEL" bash skripte/plattform-einrichten.sh | tee einrichten.log
+          grep -q "Passwort:" einrichten.log
+
+      - name: Buchhaltung unverändert, Plattform unter eigener Adresse
+        run: |
+          # Kein eigener Webserver-Container – der Caddy der Buchhaltung bedient beide Adressen
+          if $DC ps --format '{{.Service}}' | grep -qx caddy; then echo "caddy-Container darf nicht laufen"; exit 1; fi
+          # Ursprüngliche Buchhaltungs-Konfiguration ist vollständig erhalten (nur die import-Zeile kam dazu)
+          diff <(sudo grep -v 'import /etc/caddy/verwaltung.caddy' /etc/caddy/Caddyfile | sed '/^$/d') <(sed '/^$/d' /tmp/Caddyfile.kunde)
+          curl -fsS https://kunde.localhost/version | grep -q version
+          for _ in $(seq 1 30); do curl -fsS https://verwaltung.localhost/gesund && break; sleep 2; done
+          curl -fsS https://verwaltung.localhost/gesund
+          curl -fsS -o /dev/null -w "Beszel: %{http_code}\n" https://beszel.verwaltung.localhost/
+          # Plattform-Ports nur lokal erreichbar
+          sudo ss -ltnp | grep -E ':(8100|8190) ' | grep -v '127.0.0.1' && exit 1 || true
+          free -m
+
+      - name: Derselbe Server als Kunde verbinden
+        run: |
+          CODE=$($DC exec -T plattform python -m plattform.cli code "Kunde-und-Plattform" | tr -d '\r')
+          curl -fsSL https://verwaltung.localhost/agent/installieren.sh | sudo bash -s -- "$CODE"
+          systemctl is-active plattform-agent
+          for _ in $(seq 1 40); do
+            $DC exec -T plattform python -m plattform.cli server > server.json
+            python3 -c "import json,sys; s=json.load(open('server.json'))[0]; b=s['bericht'] or {}; sys.exit(0 if (b.get('buchhaltung') or {}).get('laeuft')=='1.0.0' else 1)" && break
+            sleep 3
+          done
+          python3 -c "import json; s=json.load(open('server.json'))[0]; assert s['bericht']['buchhaltung']['laeuft']=='1.0.0'; print('Bericht ok')"
+          curl -fsS https://kunde.localhost/version | grep -q version
+
+      - name: Buchhaltung schreibt ihr Caddyfile neu → Plattform wird automatisch wieder eingebunden
+        run: |
+          sudo cp /tmp/Caddyfile.kunde /etc/caddy/Caddyfile
+          sudo systemctl reload caddy
+          for _ in $(seq 1 20); do sudo grep -q 'import /etc/caddy/verwaltung.caddy' /etc/caddy/Caddyfile && break; sleep 1; done
+          sudo grep -q 'import /etc/caddy/verwaltung.caddy' /etc/caddy/Caddyfile
+          for _ in $(seq 1 20); do curl -fsS https://verwaltung.localhost/gesund && break; sleep 2; done
+          curl -fsS https://verwaltung.localhost/gesund
+          curl -fsS https://kunde.localhost/version | grep -q version
+
+      - name: Erneutes Einrichten (Aktualisieren) bleibt im Modus „neben der Buchhaltung“
+        run: |
+          sudo NICHT_INTERAKTIV=1 OHNE_SYSTEMUPDATE=1 NEBEN_BUCHHALTUNG=1 ZIEL="$ZIEL" bash skripte/plattform-einrichten.sh
+          curl -fsS https://verwaltung.localhost/gesund
+          curl -fsS https://kunde.localhost/version | grep -q version
+
+      - name: Protokolle bei Fehler
+        if: failure()
+        run: |
+          sudo journalctl -u caddy -n 60 --no-pager || true
+          sudo cat /etc/caddy/Caddyfile /etc/caddy/verwaltung.caddy || true
+          $DC logs --tail 80 || true

@@ -127,7 +127,12 @@ function meldung(titel, inhalt, knoepfe) {
 $$("dialog [data-schliessen]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
 
 function fehlerZeigen(r, nochmal) {
-  if (r.fingerabdruck) {
+  if (r.buchhaltung && r.danebenAusfuehren) {
+    meldung("Plattform neben der Buchhaltung einrichten?", r.fehler, [
+      { text: "Ja, dort mit einrichten", aktion: r.danebenAusfuehren },
+      { text: "Abbrechen", zweitrangig: true },
+    ]);
+  } else if (r.fingerabdruck) {
     meldung("Server neu installiert?", r.fehler, [
       { text: "Ja, neu installiert – fortfahren", aktion: async () => { await api().fingerabdruck_vergessen(r.fingerabdruck); nochmal(); } },
       { text: "Abbrechen", zweitrangig: true },
@@ -174,6 +179,7 @@ async function schrittAusfuehren(titel, fertigTitel, aufruf, beiErfolg) {
   try { r = await aufruf(); } catch (e) { r = { ok: false, fehler: String(e) }; }
   if (r.merk) { merk = r.merk; darstellen(); }
   if (r.ok) { ablaufEnde(true, fertigTitel); if (beiErfolg) beiErfolg(r); }
+  else if (r.buchhaltung) { ablaufEnde(true, "Rückfrage"); r.danebenAusfuehren = () => schrittAusfuehren(titel, fertigTitel, () => aufruf(true), beiErfolg); fehlerZeigen(r); }
   else { ablaufEnde(false, titel + " – fehlgeschlagen"); fehlerZeigen(r, () => schrittAusfuehren(titel, fertigTitel, aufruf, beiErfolg)); }
 }
 
@@ -182,7 +188,7 @@ $("#form-plattform").addEventListener("submit", e => {
   const z = plattformPruefen(); if (!z) return;
   const d = Object.assign(formular(e.target), z);
   schrittAusfuehren("Plattform wird eingerichtet (5–10 Minuten)", "Plattform ist eingerichtet",
-    () => api().plattform_einrichten(d), r => zugangZeigen(r.zugang));
+    neben => api().plattform_einrichten(neben ? Object.assign({}, d, { neben: true }) : d), r => zugangZeigen(r.zugang));
 });
 
 function zugangZeigen(z) {

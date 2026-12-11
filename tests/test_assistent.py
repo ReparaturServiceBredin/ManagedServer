@@ -309,10 +309,32 @@ def test_stand_wird_mitgegeben(monkeypatch):
     assert "/abc123/skripte/plattform-einrichten.sh" in v.befehle[-1] and "STAND=abc123" in v.befehle[-1]
 
 
-def test_plattform_nicht_auf_kundenserver():
+def test_plattform_auf_kundenserver_fragt_nach():
     v = FalscheVerbindung({"/opt/buchhaltung": "ja"}, {"/opt/verwaltung/.env": ENV})
-    with pytest.raises(kern.Fehler, match="EIGENEN kleinen Server"):
+    with pytest.raises(kern.BuchhaltungGefunden, match="mitlaufen"):
         kern.plattform_einrichten(v)
     assert not any("plattform-einrichten" in b for b in v.befehle)
     kern.plattform_einrichten(v, zusatz={"TROTZ_BUCHHALTUNG": "1"})     # nur für Tests/Sonderfälle
     assert "plattform-einrichten" in v.befehle[-1]
+
+
+def test_plattform_neben_buchhaltung():
+    v = FalscheVerbindung({"/opt/buchhaltung": "ja", "plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": ENV})
+    kern.plattform_einrichten(v, zusatz={"NEBEN_BUCHHALTUNG": "1"})
+    assert "NEBEN_BUCHHALTUNG=1" in v.befehle[-1]
+
+
+def test_plattform_neben_buchhaltung_aktualisieren_ohne_rueckfrage():
+    env = ENV + "COMPOSE_PROFILES=beszel\n"
+    v = FalscheVerbindung({"test -d /opt/buchhaltung": "ja", "plattform-einrichten.sh": AUSGABE},
+                          {"/opt/verwaltung/.env": env})
+    kern.plattform_einrichten(v)
+    assert "NEBEN_BUCHHALTUNG=1" in v.befehle[-1]
+
+
+def test_fenster_meldet_buchhaltung(monkeypatch):
+    from assistent import fenster
+    v = FalscheVerbindung({"/opt/buchhaltung": "ja"}, {"/opt/verwaltung/.env": ENV})
+    api = fenster.Api(verbindung=lambda *a, **k: v)
+    r = api.plattform_einrichten({"plattform_ip": "1.2.3.4", "plattform_passwort": "x"})
+    assert r["ok"] is False and r["buchhaltung"] is True

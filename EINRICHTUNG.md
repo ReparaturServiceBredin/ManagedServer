@@ -26,8 +26,10 @@ verbindet sich per SSH mit Ihren Servern (wie ein Terminal) und führt die Schri
 Schritten; ist die Plattform eingerichtet, öffnet es **gleich die Plattform selbst** (Übersicht aller Server mit
 Auslastung, Verlauf, Warnungen und Aktionen). Zurück zur Einrichtung geht es dort oben links mit **„⚙ Einrichtung“**.
 
-1. **Plattform-Server buchen** (Abschnitt [2](#2-plattform-server-buchen-ionos)). Aus dem IONOS-Kundenbereich
-   brauchen Sie die **IP-Adresse** und das **Root-Passwort**.
+1. **Server für die Plattform wählen:** entweder ein eigener kleiner Server (Abschnitt
+   [2](#2-plattform-server-buchen-ionos)) **oder ohne Mehrkosten einer Ihrer vorhandenen Kundenserver** (siehe
+   [„Ohne zusätzlichen Server“](#ohne-zusätzlichen-server-plattform-neben-der-buchhaltung)). Aus dem
+   IONOS-Kundenbereich brauchen Sie die **IP-Adresse** und das **Root-Passwort**.
 2. Assistent starten. Oben IP-Adresse und Passwort des **Plattform-Servers** eintragen (Benutzer: `root`).
 3. **„1 · Plattform“**: optional eine eigene Adresse (Abschnitt [3](#3-adresse-festlegen-dns-optional),
    leer lassen = kostenlose sslip.io-Adresse) und Ihre E-Mail für Warnungen eintragen → **„Plattform einrichten“**.
@@ -87,7 +89,7 @@ Die folgenden Abschnitte erklären dieselben Schritte zum Selbermachen im Termin
 | Begriff | Bedeutung |
 |---|---|
 | **Kundenserver** | Je ein IONOS-Server pro Kunde, auf dem die Buchhaltung läuft (eingerichtet mit `server-einrichten.sh`). |
-| **Plattform** | Diese Server-Verwaltung. Läuft auf einem **eigenen, kleinen Server** – nie auf einem Kundenserver. |
+| **Plattform** | Diese Server-Verwaltung. Läuft am besten auf einem **eigenen, kleinen Server** – oder ohne Mehrkosten mit auf einem Kundenserver (siehe unten). |
 | **Agent** | Kleines Programm auf jedem Kundenserver. Es meldet sich jede Minute bei der Plattform und fragt alle 15 Sekunden, ob Aufträge vorliegen. |
 | **Beszel** | Fertiges Werkzeug für Diagramme (CPU, Arbeitsspeicher, Festplatte, Netzwerk über Tage und Wochen). Läuft mit auf dem Plattform-Server. |
 | **Wächter** | Teil der Plattform, der jede Minute prüft, ob etwas nicht stimmt, und dann eine E-Mail schickt. |
@@ -97,6 +99,21 @@ Plattform hat keinen Zugang zu ihnen. Sie kann nur sechs fest eingebaute Aktione
 
 **Kosten:** ein kleiner IONOS-VPS (z. B. „VPS XS“ oder „VPS S“, etwa 1–4 € im Monat). Alle Programme sind kostenlos.
 Für 20 oder mehr Kundenserver reicht derselbe kleine Server.
+
+### Ohne zusätzlichen Server: Plattform neben der Buchhaltung
+
+Wer (vorerst) keinen Server buchen möchte, richtet die Plattform auf einem vorhandenen Kundenserver ein. Der
+Assistent erkennt die Buchhaltung und fragt nach; per Befehl: `NEBEN_BUCHHALTUNG=1` vor das Einrichtungsskript.
+
+- **Der Kunde merkt nichts:** Die Buchhaltung bleibt unter ihrer Adresse unverändert erreichbar. Die Plattform
+  bekommt eine eigene Adresse (`verwaltung.<IP>.sslip.io` bzw. `verwaltung.<Ihre Domain>`), die der Kunde nicht kennt.
+- Technisch: Der vorhandene Webserver (Caddy) der Buchhaltung bedient zusätzlich die Plattform-Adresse – über eine
+  eigene Datei `/etc/caddy/verwaltung.caddy`, die mit einer einzigen `import`-Zeile eingebunden wird. Caddy prüft die
+  Einstellung vorher; lehnt er sie ab, wird nichts geändert. Schreibt das Buchhaltungs-Skript sein Caddyfile neu,
+  wird die Zeile automatisch wieder ergänzt.
+- Zusätzlicher Bedarf: etwa 300–400 MB Arbeitsspeicher.
+- **Nachteil:** Fällt genau dieser Server aus, kann die Plattform darüber keine Warnung schicken. Später lässt sich
+  die Plattform jederzeit auf einen eigenen Server umziehen (Abschnitt 10, „Sicherung der Plattform“).
 
 ---
 
