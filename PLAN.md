@@ -100,6 +100,7 @@ Selbst getroffene Entscheidungen (wo die Vorgabe offen war):
 | „Letztes Update“ | Änderungsdatum von `.installierte_version`; Ergebnis des letzten Laufs von `buchhaltung-update.service` (systemd) für „Update fehlgeschlagen“ | ohne Änderung am Kundenserver ermittelbar |
 | Aktion „Update jetzt“ | startet `buchhaltung-update.service` (statt das Skript direkt) | derselbe Weg wie nachts, nie zwei Updates gleichzeitig, Ergebnis im Journal |
 | Aktion „Sicherung erstellen“ | ruft im Container die Sicherungsfunktion der Buchhaltung auf (`rsb.backup.backup_erstellen`) und protokolliert dort `backup_manuell` | gleiche Sicherung wie die tägliche |
+| Aktion „Systemupdates“ | `apt update && apt upgrade` in einer eigenen systemd-Einheit (`systemd-run`), höchstens 10 Min. Warten auf die apt-Sperre; wird der Agent dabei neu gestartet (needrestart), meldet er das Ergebnis danach nach | Ubuntu 24.04 startet nach Updates Dienste automatisch neu – ohne Trennung würde apt mitten im Lauf beendet |
 | Aktion „Server neu starten“ | `shutdown -r +1` | Agent kann das Ergebnis vorher noch melden |
 | Zertifikat | Prüfung von außen durch die Plattform (alle 6 h, bei Fehlern stündlich), inkl. Erreichbarkeit von `/version` | sieht, was Kunden sehen |
 | Benutzer der Plattform | Anlegen per Konsolenbefehl; Zwei-Faktor beim ersten Anmelden Pflicht | wenige Benutzer, kein Selbstregistrieren |

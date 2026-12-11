@@ -123,7 +123,9 @@ cat > /usr/local/bin/plattform-agent-entfernen <<'EOF'
 # Entfernt den Plattform-Agenten (und den Beszel-Agenten) von diesem Server. Die Buchhaltung bleibt unberührt.
 set -e
 [ "$(id -u)" = 0 ] || { echo "Bitte mit sudo ausführen."; exit 1; }
-systemctl disable --now plattform-agent.service beszel-agent.service 2>/dev/null || true
+for dienst in plattform-agent beszel-agent; do
+  systemctl disable --now "$dienst.service" 2>/dev/null || systemctl stop "$dienst.service" 2>/dev/null || true
+done
 rm -f /etc/systemd/system/plattform-agent.service /etc/systemd/system/beszel-agent.service
 rm -rf /usr/local/lib/plattform-agent /etc/plattform-agent /var/lib/plattform-agent /opt/beszel-agent
 systemctl daemon-reload
