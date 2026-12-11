@@ -82,8 +82,8 @@ Danach: Einrichtungsskript, GitHub Actions, EINRICHTUNG.md.
 
 ## 5. Umsetzung und Entscheidungen (Abschlussbericht)
 
-Alle drei Ausbaustufen sind umgesetzt, getestet (61 automatische Tests + Ende-zu-Ende-Test in GitHub Actions auf
-frischem Ubuntu 24.04) und in [EINRICHTUNG.md](EINRICHTUNG.md) beschrieben.
+Alle drei Ausbaustufen sind umgesetzt, getestet (78 automatische Tests + Ende-zu-Ende-Test in GitHub Actions auf
+frischem Ubuntu 24.04 + Bau und Prüfung der Windows-EXE auf frischem Windows) und in [EINRICHTUNG.md](EINRICHTUNG.md) beschrieben.
 
 Selbst getroffene Entscheidungen (wo die Vorgabe offen war):
 
@@ -109,6 +109,7 @@ Selbst getroffene Entscheidungen (wo die Vorgabe offen war):
 | Zugriffs-/Messdaten | Zugriffszähler 90 Tage, Messwerte nur aktueller Stand (Verlauf in Beszel) | schlank |
 | Push-Nachrichten | nicht umgesetzt, Schnittstelle vorbereitet (`plattform/benachrichtigung.py`, z. B. ntfy) | Vorgabe „später evtl.“ |
 | Weitere Anbieter/Terraform | nicht umgesetzt; Spalte `anbieter` je Server und Schnittstelle `plattform/anbieter/` | Vorgabe „vorsehen, nicht umsetzen“ |
+| Einrichtung vom PC aus | Windows-EXE „Einrichtungs-Assistent“ (Python/tkinter, mit PyInstaller in GitHub Actions gebaut, Download unter Releases). Sie meldet sich per SSH mit dem Root-Passwort aus dem IONOS-Kundenbereich an und führt dieselben Skripte aus wie die Anleitung | nur der Betreiber-PC hat (vorübergehend) SSH-Zugang; die Plattform selbst bekommt keinen Zugang zu den Kundenservern. Passwörter werden nicht gespeichert, SSH-Fingerabdrücke schon (Warnung bei Änderung) |
 | Kundenserver-Test in CI | Attrappe (`ci/kunde-attrappe/`) statt der echten Buchhaltung | das Buchhaltungs-Repository wird nur gelesen, nicht verändert; Attrappe bildet Befehle, Dateien und Ausgaben nach |
 
 Offene Punkte / Grenzen:
@@ -118,5 +119,9 @@ Offene Punkte / Grenzen:
   können je nach Beszel-Version leicht abweichen.
 * Die Aktion „Systemupdates“ spielt alle Updates ein (`apt upgrade`); einen Neustart löst sie nicht aus – „Neustart
   nötig“ zeigt die Übersicht.
+* Die EXE ist nicht mit einem gekauften Zertifikat signiert; Windows SmartScreen fragt beim ersten Start nach
+  („Weitere Informationen → Trotzdem ausführen“).
+* Der Download-Link der EXE und das Einrichtungsskript zeigen auf den Branch `main`; das Repository braucht daher
+  einen Haupt-Branch `main` (siehe Abschlussbericht im Chat).
 * Der Ende-zu-Ende-Test bricht den eingeleiteten Server-Neustart sofort wieder ab (`shutdown -c`), um die
   Test-Maschine nicht neu zu starten.

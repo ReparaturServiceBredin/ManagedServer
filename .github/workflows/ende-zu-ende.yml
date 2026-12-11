@@ -16,6 +16,9 @@ jobs:
       DC: sudo docker compose -f /opt/verwaltung/docker-compose.yml
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Programm bereitstellen (statt git clone – getestet wird genau dieser Stand)
         run: |
@@ -141,6 +144,36 @@ jobs:
           $DC exec -T plattform python -m plattform.cli server | grep -q CI-Kunde
           sudo /usr/local/bin/verwaltung-sicherung
           sudo sh -c "ls -l $ZIEL/sicherungen/plattform_*.db.gz"
+
+      - name: Einrichtungs-Assistent per SSH (wie vom Windows-PC aus)
+        run: |
+          sudo apt-get install -y -qq openssh-server >/dev/null
+          ssh-keygen -q -t ed25519 -N "" -f ~/assistent_schluessel
+          sudo install -d -m 700 /root/.ssh
+          sudo install -m 600 ~/assistent_schluessel.pub /root/.ssh/authorized_keys
+          sudo systemctl start ssh
+          pip install -q paramiko==3.5.1
+          export APPDATA="$RUNNER_TEMP/appdata"
+          ZIEL_SSH="--ip 127.0.0.1 --schluessel $HOME/assistent_schluessel"
+          # 1. Plattform einrichten/aktualisieren
+          python -m assistent plattform $ZIEL_SSH --adresse localhost --skript-pfad "$ZIEL/skripte/plattform-einrichten.sh" \
+            --zusatz OHNE_SYSTEMUPDATE=1 --zusatz TROTZ_BUCHHALTUNG=1 --zusatz "ZIEL=$ZIEL" | tee assistent.log
+          grep -q "ERGEBNIS Adresse: https://localhost" assistent.log
+          grep -q "ERGEBNIS Hauptschlüssel vorhanden: ja" assistent.log
+          # 2. Kundenserver verbinden (neu anmelden, damit ein Einmal-Code wirklich benutzt wird)
+          python -m assistent kunde $ZIEL_SSH --plattform-ip 127.0.0.1 --plattform-schluessel "$HOME/assistent_schluessel" \
+            --name "CI-Assistent" --zusatz NEU_VERBINDEN=1
+          for _ in $(seq 1 30); do
+            $DC exec -T plattform python -m plattform.cli server > server.json
+            python3 -c 'import json,sys; s=[x for x in json.load(open("server.json")) if x["name"]=="CI-Assistent"]; sys.exit(0 if s and s[0]["bericht"] else 1)' && break
+            sleep 5
+          done
+          python3 -c 'import json,sys; s=[x for x in json.load(open("server.json")) if x["name"]=="CI-Assistent"]; print(s[0]["bericht"]["buchhaltung"])'
+          # 3. Einstellungen eintragen und Test-E-Mail senden
+          python -m assistent einstellungen $ZIEL_SSH "SMTP_ABSENDER=Assistent <assistent@example.de>"
+          sudo grep -q "^SMTP_ABSENDER=Assistent <assistent@example.de>" "$ZIEL/.env"
+          python -m assistent test-email $ZIEL_SSH
+          curl -fsS "http://127.0.0.1:8025/api/v1/messages" | python3 -c 'import json,sys; m=json.load(sys.stdin)["messages"]; assert any("Test-Nachricht" in x["Subject"] and "assistent@" in x["From"]["Address"] for x in m), m[:3]'
 
       - name: Agent entfernen
         run: |

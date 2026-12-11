@@ -9,6 +9,51 @@ verbinden, Bedienung und Warnungen. Programmierkenntnisse sind nicht nötig. Sie
 
 ---
 
+## Der einfache Weg: Einrichtungs-Assistent für Windows
+
+Statt Befehle einzutippen, können Sie alles mit einem kleinen Programm auf Ihrem Windows-PC erledigen. Es
+verbindet sich per SSH mit Ihren Servern (wie ein Terminal) und führt die Schritte dieser Anleitung für Sie aus.
+
+**Herunterladen:**
+[Server-Verwaltung-Assistent.exe](https://github.com/ReparaturServiceBredin/ManagedServer/releases/download/assistent/Server-Verwaltung-Assistent.exe)
+(auf der Seite „Releases“ des Repositorys). Eine Installation ist nicht nötig: Doppelklick genügt.
+
+> Beim ersten Start warnt Windows eventuell mit „Der Computer wurde durch Windows geschützt“. Das liegt daran,
+> dass das Programm nicht mit einem gekauften Zertifikat signiert ist. Auf **„Weitere Informationen“** und dann auf
+> **„Trotzdem ausführen“** klicken.
+
+**Ablauf:**
+
+1. **Plattform-Server buchen** (Abschnitt [2](#2-plattform-server-buchen-ionos)). Aus dem IONOS-Kundenbereich
+   brauchen Sie die **IP-Adresse** und das **Root-Passwort**.
+2. Assistent starten. Oben IP-Adresse und Passwort des **Plattform-Servers** eintragen (Benutzer: `root`).
+3. Reiter **„1. Plattform einrichten“**: optional eine eigene Adresse (Abschnitt [3](#3-adresse-festlegen-dns-optional),
+   leer lassen = kostenlose sslip.io-Adresse) und Ihre E-Mail für Warnungen eintragen → **„Plattform einrichten“**.
+   Nach 5–10 Minuten erscheint ein Fenster mit **Adresse, Benutzer, Erstpasswort und Hauptschlüssel**.
+   Mit **„Als Datei speichern …“** oder „Kopieren“ sichern – das Erstpasswort wird nur dieses eine Mal angezeigt.
+4. **Erste Anmeldung** im Browser mit Zwei-Faktor (Abschnitt [5](#5-erste-anmeldung-mit-zwei-faktor)).
+5. Reiter **„3. E-Mail-Warnungen & Beszel“**: Postfach für den Versand eintragen (bei IONOS: `smtp.ionos.de`,
+   Port `587`, Ihre E-Mail-Adresse und deren Passwort) → **„Speichern“** → **„Test-E-Mail senden“**.
+   Später hier auch Schlüssel und Token von Beszel eintragen (Abschnitt [7](#7-beszel-verbinden-diagramme)).
+6. Reiter **„2. Kundenserver verbinden“**: Name des Kunden, IP-Adresse und Root-Passwort des **Kundenservers**
+   → **„Kundenserver verbinden“**. Für jeden Kunden wiederholen. Nach etwa einer Minute erscheint der Server in der
+   Übersicht. Erneut ausführen ist gefahrlos (aktualisiert den Agenten, rüstet Beszel nach).
+
+**Gut zu wissen:**
+
+* **Passwörter werden nicht gespeichert** – nur IP-Adressen und Namen, damit Sie sie nicht neu eintippen müssen
+  (in `%APPDATA%\Server-Verwaltung`).
+* Der Assistent merkt sich den „Fingerabdruck“ jedes Servers. Meldet sich ein Server später mit einem anderen
+  Fingerabdruck, warnt der Assistent. Das ist normal, wenn Sie den Server neu installiert haben (dann „Ja“
+  klicken) – sonst abbrechen.
+* Die Plattform aktualisieren: einfach erneut **„Plattform einrichten“** drücken.
+* Im Feld **„Ablauf“** sehen Sie alles, was auf dem Server passiert. Bei einem Fehler steht dort, was schiefging.
+* Der Assistent wird bei jeder Änderung automatisch neu gebaut und auf einem frischen Windows geprüft.
+
+Die folgenden Abschnitte erklären dieselben Schritte zum Selbermachen im Terminal und die Bedienung der Plattform.
+
+---
+
 ## Inhalt
 
 1. [Was ist was?](#1-was-ist-was)

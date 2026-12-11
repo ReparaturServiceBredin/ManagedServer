@@ -6,3 +6,5 @@ tests
 .github
 **/__pycache__
 .pytest_cache
+assistent/
+assistent_start.py

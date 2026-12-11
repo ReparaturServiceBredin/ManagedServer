@@ -12,6 +12,7 @@ Für Automatisierung und Tests (Ausgabe als JSON):
     … plattform.cli aktion <Server-Nr> <Aktion>         Aktion anfordern (steht im Protokoll als „konsole“)
     … plattform.cli auftrag <Auftrags-Nr>               Status eines Auftrags
     … plattform.cli pruefen                             Warnungen sofort auswerten (sonst jede Minute)
+    … plattform.cli test-email                          Test-E-Mail an die Warn-Empfänger senden
 """
 import json
 import sys
@@ -116,6 +117,16 @@ def main(argv=None):
         if daten.get("geheim"):
             daten["geheim"] = "(vorhanden – nur in der Oberfläche einmalig sichtbar)"
         print(json.dumps(daten, ensure_ascii=False))
+    elif befehl == "test-email":
+        from . import benachrichtigung
+        ergebnisse = benachrichtigung.senden(con, konfig.laden(), "[Server-Verwaltung] Test-Nachricht",
+                                             "Diese Test-Nachricht bestätigt, dass Warnungen ankommen.\n")
+        if not ergebnisse:
+            print("Kein E-Mail-Versand eingerichtet (SMTP-Angaben und Empfänger fehlen).")
+            return 1
+        for kanal, fehler in ergebnisse:
+            print(f"{kanal}: {'gesendet' if not fehler else 'FEHLER – ' + fehler}")
+        return 0 if all(not f for _, f in ergebnisse) else 1
     elif befehl == "pruefen":
         from . import waechter
         waechter.durchlauf(con, konfig.laden())
