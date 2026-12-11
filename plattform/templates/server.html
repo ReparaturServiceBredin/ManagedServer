@@ -1,0 +1,101 @@
+{% extends "base.html" %}{% from "_makros.html" import balken, status, zertifikat %}
+{% block kopf %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% set s = x.s %}{% set b = x.b %}
+{% block titel %}{{ s.name }}{% endblock %}
+{% block inhalt %}
+<div class="kopfzeile">
+  <h1>{{ s.name }}</h1>
+  <p>{{ status(x) }} · zuletzt gemeldet {{ s.zuletzt_gesehen|relativ }}
+     · <a href="{{ url_for('web.server_bearbeiten', server_id=s.id) }}">Name, Notiz, Stummschalten, Entfernen</a></p>
+</div>
+{% if s.notiz %}<p class="notiz">{{ s.notiz }}</p>{% endif %}
+
+{% if x.warnungen %}
+<section class="karte warnung" id="warnungen">
+  <h2>Offene Warnungen</h2>
+  <ul>{% for w in x.warnungen %}<li><strong>{{ warn_typen[w.typ] }}</strong> (seit {{ w.seit|datum_zeit }}): <span class="vorformatiert">{{ w.text }}</span></li>{% endfor %}</ul>
+  {% if x.stumm %}<p class="leise">E-Mails für diesen Server sind bis {{ s.stumm_bis|datum_zeit }} stumm geschaltet.</p>{% endif %}
+</section>
+{% endif %}
+
+<div class="raster">
+<section class="karte">
+  <h2>Buchhaltung</h2>
+  <dl>
+    <dt>Adresse</dt><dd>{% if s.adresse %}<a href="https://{{ s.adresse }}" target="_blank" rel="noopener">https://{{ s.adresse }}</a>{% else %}–{% endif %}</dd>
+    <dt>Version (läuft)</dt><dd>{{ x.bh.laeuft or '–' }}{% if x.bh and not x.bh.erreichbar %} <span class="schlecht">antwortet nicht</span>{% endif %}</dd>
+    <dt>Installiert</dt><dd>{{ x.bh.installiert or '–' }}</dd>
+    <dt>Programm gestartet</dt><dd>{{ (x.bh.gestartet or '–')|replace('T', ' ') }}</dd>
+    <dt>Container</dt><dd>{{ x.bh.container or '–' }}{% if x.bh.gesundheit %} ({{ x.bh.gesundheit }}){% endif %}</dd>
+    <dt>Letztes Update</dt><dd>{{ x.bh.letztes_update|datum_zeit or '–' }}</dd>
+    <dt>Letzter Update-Lauf</dt><dd>{% if x.update_dienst.zeit %}{{ x.update_dienst.zeit|datum_zeit }} –
+      <span class="{{ 'schlecht' if x.update_dienst.ergebnis == 'fehlgeschlagen' }}">{{ x.update_dienst.ergebnis }}</span>{% else %}–{% endif %}</dd>
+    <dt>Letzte Sicherung</dt><dd>{% if x.bh.letzte_sicherung %}{{ x.bh.letzte_sicherung|datum_zeit }} ({{ x.bh.sicherung_groesse|groesse }}, {{ x.bh.anzahl_sicherungen }} vorhanden){% else %}<span class="schlecht">keine gefunden</span>{% endif %}</dd>
+    <dt>Sicherung vor Update</dt><dd>{{ x.bh.letzte_update_sicherung|datum_zeit or '–' }}</dd>
+    <dt>HTTPS-Zertifikat</dt><dd>{{ zertifikat(x) }}{% if s.zert_ablauf %} (bis {{ s.zert_ablauf|datum }}){% endif %}
+      {% if s.zert_geprueft %}<br><small class="leise">von außen geprüft {{ s.zert_geprueft|relativ }}{% if s.extern_ok == 0 %} – <span class="schlecht">/version von außen nicht erreichbar</span>{% endif %}</small>{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="karte">
+  <h2>System</h2>
+  <dl>
+    <dt>CPU</dt><dd>{{ balken(x.cpu, 90) }}{% if b.cpu_kerne %} <small>({{ b.cpu_kerne }} Kerne)</small>{% endif %}</dd>
+    <dt>Arbeitsspeicher</dt><dd>{{ balken(x.ram, 90) }} <small>{{ b.ram_belegt|groesse }} von {{ b.ram_gesamt|groesse }}</small></dd>
+    <dt>Festplatte</dt><dd>{{ balken(x.platte, x.platte_grenze) }} <small>{{ b.platte_belegt|groesse }} von {{ b.platte_gesamt|groesse }}</small></dd>
+    <dt>Netzwerk</dt><dd>↓ {{ x.netz_rx|rate }} · ↑ {{ x.netz_tx|rate }}</dd>
+    <dt>Ausstehende Updates</dt><dd>{% if x.sy.updates_ausstehend is none %}–{% else %}{{ x.sy.updates_ausstehend }} (davon Sicherheit: {{ x.sy.sicherheitsupdates }}){% endif %}
+      {% if x.sy.updates_geprueft %}<br><small class="leise">geprüft {{ x.sy.updates_geprueft|relativ }}</small>{% endif %}</dd>
+    <dt>Neustart nötig</dt><dd>{% if x.sy.neustart_noetig %}<span class="schlecht">ja</span>{% else %}nein{% endif %}</dd>
+    <dt>Läuft seit</dt><dd>{{ b.laufzeit_s|dauer }}</dd>
+    <dt>Betriebssystem</dt><dd>{{ b.betriebssystem or '–' }} <small>({{ b.kernel or '' }})</small></dd>
+    <dt>Rechnername</dt><dd>{{ s.hostname or '–' }} · Anbieter: {{ s.anbieter|upper }}</dd>
+    <dt>Agent</dt><dd>{{ b.agent_version or '–' }}</dd>
+  </dl>
+  {% if BESZEL_URL %}<p><a href="{{ BESZEL_URL }}" target="_blank" rel="noopener">Verlauf in Beszel ansehen ↗</a></p>{% endif %}
+</section>
+</div>
+
+<section class="karte">
+  <h2>Aktionen</h2>
+  <p class="leise">Jede Aktion fragt vorher nach einer Bestätigung und steht danach im Protokoll.</p>
+  <div class="knopfreihe">
+  {% for name, a in aktionen.items() %}
+    <a class="knopf{{ ' gefahr' if a.gefaehrlich }}" href="{{ url_for('web.aktion', server_id=s.id, aktion=name) }}">{{ a.titel }}</a>
+  {% endfor %}
+  </div>
+  {% if auftraege %}
+  <h3>Letzte Aktionen</h3>
+  <table>
+    <thead><tr><th>Zeit</th><th>Aktion</th><th>von</th><th>Ergebnis</th></tr></thead>
+    <tbody>
+    {% for a in auftraege %}
+      <tr><td>{{ a.erstellt|datum_zeit }}</td><td><a href="{{ url_for('web.auftrag', auftrag_id=a.id) }}">{{ aktionen[a.aktion].titel }}</a></td>
+          <td>{{ a.benutzer }}</td><td class="status-{{ a.status }}">{{ status_text[a.status] }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="karte">
+  <h2>Zugriffe der letzten 7 Tage</h2>
+  {% if verlauf %}
+  {{ diagramm|safe }}
+  <p class="legende"><span class="farbe echt"></span> echte Zugriffe (Seiten im Browser + App) <span class="farbe bot"></span> Scanner/Bots</p>
+  <table>
+    <thead><tr><th>Tag</th><th>Anmeldungen</th><th>fehlgeschlagen</th><th>App-Verbindungen</th><th>Seitenaufrufe</th><th>App-Zugriffe</th><th>Scanner/Bots</th></tr></thead>
+    <tbody>
+    {% for tag, t in verlauf|reverse %}
+      <tr><td>{{ tag }}</td><td>{{ t.anmeldungen }}</td><td class="{{ 'schlecht' if t.fehlanmeldungen > 5 }}">{{ t.fehlanmeldungen }}</td>
+          <td>{{ t.app_verbindungen }}</td><td>{{ t.seitenaufrufe }}</td><td>{{ t.app_zugriffe }}</td><td>{{ t.scanner }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="leise">„Anmeldungen“ stammen aus dem Protokoll der Buchhaltung (echte Anmeldungen mit Passwort).
+    „Scanner/Bots“ sind automatische Abrufe aus dem Internet, die nach Schwachstellen suchen – normal und harmlos,
+    solange sie keine Anmeldungen versuchen.</p>
+  {% else %}<p>Noch keine Zugriffe gemeldet.</p>{% endif %}
+</section>
+<p><a href="{{ url_for('web.protokoll', server=s.id) }}">Protokoll dieses Servers</a></p>
+{% endblock %}

@@ -1,0 +1,19 @@
+services:
+  rsb:
+    image: python:3.12-slim
+    container_name: buchhaltung
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      RSB_DATEN: /daten
+      PYTHONPATH: /app
+    command: ["python", "/app/app.py"]
+    volumes:
+      - ./app.py:/app/app.py:ro
+      - ./rsb:/app/rsb:ro
+      - ./daten:/daten
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/version', timeout=4)"]
+      interval: 10s

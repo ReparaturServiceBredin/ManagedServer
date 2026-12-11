@@ -1,0 +1,14 @@
+{% macro balken(wert, grenze=80) -%}
+{% if wert is none %}–{% else %}<meter min="0" max="100" low="{{ grenze - 15 }}" high="{{ grenze }}" optimum="0" value="{{ '%.0f'|format(wert) }}"></meter> {{ wert|prozent }}{% endif %}
+{%- endmacro %}
+{% macro status(x) -%}
+{% if not x.hat_bericht %}<span class="punkt grau" title="noch keine Meldung"></span> wartet
+{% elif x.online %}<span class="punkt gruen" title="online"></span> online
+{% else %}<span class="punkt rot" title="offline"></span> <strong>offline</strong>{% endif %}
+{%- endmacro %}
+{% macro zertifikat(x) -%}
+{% if x.s.zert_fehler %}<span class="schlecht" title="{{ x.s.zert_fehler }}">Fehler</span>
+{% elif x.zert_tage is none %}–
+{% elif x.zert_tage < 14 %}<span class="schlecht">{{ x.zert_tage }} Tage</span>
+{% else %}{{ x.zert_tage }} Tage{% endif %}
+{%- endmacro %}

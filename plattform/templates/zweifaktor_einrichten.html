@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block titel %}Zwei-Faktor einrichten{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>Zwei-Faktor-Anmeldung einrichten</h1>
+  <p>Zum Schutz der Server ist bei jeder Anmeldung zusätzlich ein Code vom Handy nötig.</p>
+  <ol>
+    <li>Eine Authenticator-App installieren (z. B. Google Authenticator, Microsoft Authenticator, 2FAS oder Aegis).</li>
+    <li>In der App „Konto hinzufügen“ → „QR-Code scannen“ und diesen Code scannen:</li>
+  </ol>
+  <div class="qr">{{ qr|safe }}</div>
+  <p class="leise">Kein Scannen möglich? Schlüssel von Hand eingeben: <code class="kopierbar">{{ geheimnis }}</code></p>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>3. Den angezeigten 6-stelligen Code eingeben
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus></label>
+    <button>Bestätigen und anmelden</button>
+  </form>
+</section>
+{% endblock %}

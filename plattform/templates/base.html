@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% block kopf %}{% endblock %}
+  <title>{% block titel %}Server-Verwaltung{% endblock %} · Server-Verwaltung</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+<header class="leiste">
+  <a class="marke" href="{{ url_for('web.uebersicht') }}">Server-Verwaltung</a>
+  {% if angemeldet() %}
+  <nav>
+    <a href="{{ url_for('web.uebersicht') }}">Übersicht</a>
+    <a href="{{ url_for('web.warnungen_seite') }}">Warnungen</a>
+    <a href="{{ url_for('web.protokoll') }}">Protokoll</a>
+    <a href="{{ url_for('web.server_neu') }}">Server hinzufügen</a>
+    <a href="{{ url_for('web.einstellungen') }}">Einstellungen</a>
+    {% if BESZEL_URL %}<a href="{{ BESZEL_URL }}" target="_blank" rel="noopener">Verlauf (Beszel) ↗</a>{% endif %}
+  </nav>
+  <form method="post" action="{{ url_for('auth.abmelden') }}" class="abmelden">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <a href="{{ url_for('auth.konto') }}">{{ angemeldet()['name'] }}</a>
+    <button class="klein">Abmelden</button>
+  </form>
+  {% endif %}
+</header>
+<main>
+  {% for art, text in get_flashed_messages(with_categories=true) %}
+  <div class="hinweis {{ art }}">{{ text }}</div>
+  {% endfor %}
+  {% block inhalt %}{% endblock %}
+</main>
+<footer>Server-Verwaltung {{ VERSION }}</footer>
+</body>
+</html>

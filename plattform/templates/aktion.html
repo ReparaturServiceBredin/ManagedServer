@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block titel %}{{ a.titel }}{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>{{ a.titel }}?</h1>
+  <p>Server: <strong>{{ s.name }}</strong>{% if s.adresse %} ({{ s.adresse }}){% endif %}</p>
+  <p>{{ a.erklaerung }}</p>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if a.gefaehrlich %}
+    <label>Zur Bestätigung den Servernamen „{{ s.name }}“ eintippen
+      <input name="bestaetigung" autocomplete="off" required></label>
+    {% endif %}
+    <div class="knopfreihe">
+      <button class="{{ 'gefahr' if a.gefaehrlich }}">Ja, {{ a.knopf }}</button>
+      <a class="knopf zweitrangig" href="{{ url_for('web.server_detail', server_id=s.id) }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

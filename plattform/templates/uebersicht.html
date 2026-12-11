@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% from "_makros.html" import balken, status, zertifikat %}
+{% block kopf %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block titel %}Übersicht{% endblock %}
+{% block inhalt %}
+<div class="kopfzeile">
+  <h1>Übersicht</h1>
+  <p class="kennzahlen">
+    <span><strong>{{ server|length }}</strong> Server</span>
+    <span><strong>{{ online }}</strong> online</span>
+    <span class="{{ 'schlecht' if offene else '' }}"><a href="{{ url_for('web.warnungen_seite') }}"><strong>{{ offene }}</strong> offene Warnungen</a></span>
+  </p>
+</div>
+{% if not server %}
+<section class="karte">
+  <p>Noch kein Server verbunden. <a href="{{ url_for('web.server_neu') }}">Jetzt den ersten Server hinzufügen</a>.</p>
+</section>
+{% else %}
+<div class="tabelle-rahmen">
+<table class="uebersicht">
+  <thead><tr>
+    <th>Status</th><th>Server</th><th>Buchhaltung</th><th>Letztes Update</th><th>Letzte Sicherung</th>
+    <th>CPU</th><th>Arbeitsspeicher</th><th>Festplatte</th><th>Netzwerk ↓ / ↑</th><th>Zertifikat</th>
+    <th title="letzte 24 Stunden">Anmeldungen 24 h<br><small>ok / fehlgeschlagen</small></th>
+    <th title="letzte 24 Stunden">Zugriffe 24 h<br><small>echt / Scanner</small></th>
+    <th>System&shy;updates</th><th>Neustart nötig</th><th>Warnungen</th>
+  </tr></thead>
+  <tbody>
+  {% for x in server %}
+  <tr class="{{ 'offline' if x.hat_bericht and not x.online }}">
+    <td class="nowrap">{{ status(x) }}</td>
+    <td><a href="{{ url_for('web.server_detail', server_id=x.s.id) }}"><strong>{{ x.s.name }}</strong></a>
+        <br><small>{{ x.s.adresse or x.s.hostname or '' }}</small></td>
+    <td>{{ x.version or '–' }}{% if x.bh and not x.bh.erreichbar %}<br><span class="schlecht">antwortet nicht</span>{% endif %}</td>
+    <td>{{ x.bh.letztes_update|datum or '–' }}
+        {% if x.update_dienst.ergebnis == 'fehlgeschlagen' %}<br><span class="schlecht">letzter Versuch fehlgeschlagen</span>{% endif %}</td>
+    <td>{% if x.bh.letzte_sicherung %}{{ x.bh.letzte_sicherung|relativ }}{% else %}<span class="schlecht">keine</span>{% endif %}</td>
+    <td class="nowrap">{{ balken(x.cpu, 90) }}</td>
+    <td class="nowrap">{{ balken(x.ram, 90) }}</td>
+    <td class="nowrap">{{ balken(x.platte, x.platte_grenze) }}</td>
+    <td class="nowrap">{{ x.netz_rx|rate }} / {{ x.netz_tx|rate }}</td>
+    <td>{{ zertifikat(x) }}</td>
+    <td>{{ x.zugriffe.anmeldungen }} / <span class="{{ 'schlecht' if x.zugriffe.fehlanmeldungen > 5 }}">{{ x.zugriffe.fehlanmeldungen }}</span></td>
+    <td>{{ x.zugriffe.seitenaufrufe + x.zugriffe.app_zugriffe }} / <span class="leise">{{ x.zugriffe.scanner }}</span></td>
+    <td>{% if x.sy.updates_ausstehend is none %}–{% else %}{{ x.sy.updates_ausstehend }}{% if x.sy.sicherheitsupdates %} <small class="schlecht">({{ x.sy.sicherheitsupdates }} Sicherheit)</small>{% endif %}{% endif %}</td>
+    <td>{% if x.sy.neustart_noetig %}<span class="schlecht">ja</span>{% elif x.hat_bericht %}nein{% else %}–{% endif %}</td>
+    <td>{% if x.warnungen %}<a class="schlecht" href="{{ url_for('web.server_detail', server_id=x.s.id) }}#warnungen">{{ x.warnungen|length }}</a>{% else %}–{% endif %}
+        {% if x.stumm %}<br><small title="Warnungen stumm geschaltet">🔕 stumm</small>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="leise">Die Seite aktualisiert sich jede Minute. Verlauf von CPU, Arbeitsspeicher, Festplatte und Netzwerk:
+  {% if BESZEL_URL %}<a href="{{ BESZEL_URL }}" target="_blank" rel="noopener">Beszel öffnen ↗</a>{% else %}Beszel ist nicht eingerichtet.{% endif %}</p>
+{% endif %}
+{% endblock %}

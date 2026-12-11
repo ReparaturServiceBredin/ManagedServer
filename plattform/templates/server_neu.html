@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block titel %}Server hinzufügen{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>Server hinzufügen</h1>
+  <p>Voraussetzung: Der neue Kundenserver ist mit dem Einrichtungsskript der Buchhaltung eingerichtet.</p>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Name für die Übersicht (z. B. Kundenname) <input name="name" maxlength="80" required autofocus></label>
+    <button>Einmal-Code erzeugen</button>
+  </form>
+</section>
+{% if offene %}
+<section class="karte schmal">
+  <h2>Noch nicht benutzte Codes</h2>
+  <table><tbody>
+  {% for c in offene %}
+    <tr><td>{{ c.name }}</td><td>gültig bis {{ c.gueltig_bis|datum_zeit }}</td>
+      <td><form method="post" action="{{ url_for('web.code_zurueckziehen', code_id=c.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="klein zweitrangig">ungültig machen</button></form></td></tr>
+  {% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+{% endblock %}

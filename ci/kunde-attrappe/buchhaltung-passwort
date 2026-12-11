@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Ersatz für buchhaltung-passwort – gleiche Ausgabe wie rsb.passwort
+PW=$(python3 -c 'import secrets,string; a=string.ascii_letters+string.digits; print("".join(secrets.choice(a) for _ in range(16)))')
+echo
+echo "Neues Passwort für die Anmeldung (Benutzername leer lassen):"
+echo
+echo "    $PW"
+echo
+echo "Bitte dem Kunden sicher mitteilen (z. B. per Telefon) und nach der Anmeldung unter"
+echo "Einstellungen → Anmeldung & Benutzer ändern lassen."
+echo

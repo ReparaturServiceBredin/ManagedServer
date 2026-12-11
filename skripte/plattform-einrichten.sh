@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# =====================================================================================================
+#  Server-Verwaltung – Plattform auf einem eigenen, kleinen Linux-Server einrichten (Ubuntu 24.04/26.04)
+# =====================================================================================================
+#  Als root auf dem frisch gebuchten Plattform-Server ausführen (NICHT auf einem Kundenserver):
+#
+#    curl -fsSL https://raw.githubusercontent.com/ReparaturServiceBredin/ManagedServer/main/skripte/plattform-einrichten.sh -o plattform-einrichten.sh
+#    bash plattform-einrichten.sh
+#
+#  Richtet ein: Systemupdates (automatisch), Firewall (nur SSH, HTTP, HTTPS), Docker, die Plattform mit HTTPS
+#  (Caddy), Beszel für Diagramme, tägliche Sicherung der Plattform-Datenbank. Am Ende stehen Link, Benutzername und
+#  Erstpasswort auf dem Bildschirm. Erneut ausführen ist gefahrlos (aktualisiert, Daten und .env bleiben).
+#
+#  Ohne Rückfragen (z. B. für automatische Tests): alle Angaben als Umgebungsvariablen und NICHT_INTERAKTIV=1, etwa
+#    PLATTFORM_DOMAIN=verwaltung.example.de WARN_EMPFAENGER=ich@example.de NICHT_INTERAKTIV=1 bash plattform-einrichten.sh
+#  Weitere Schalter: OHNE_SYSTEMUPDATE=1, OHNE_FIREWALL=1, REPO_URL=…, BRANCH=…, ZIEL=/opt/verwaltung
+# =====================================================================================================
+# shellcheck disable=SC1111  # deutsche Anführungszeichen in Texten sind gewollt
+set -euo pipefail
+
+REPO_URL="${REPO_URL:-https://github.com/ReparaturServiceBredin/ManagedServer.git}"
+BRANCH="${BRANCH:-main}"
+ZIEL="${ZIEL:-/opt/verwaltung}"
+export DEBIAN_FRONTEND=noninteractive
+
+gruen() { printf '\033[32m%s\033[0m\n' "$*"; }
+gelb()  { printf '\033[33m%s\033[0m\n' "$*"; }
+rot()   { printf '\033[31m%s\033[0m\n' "$*"; }
+titel() { printf '\n\033[1;36m== %s ==\033[0m\n' "$*"; }
+frage() {
+  local text="$1" standard="${2:-}" antwort
+  if [ -n "${NICHT_INTERAKTIV:-}" ]; then echo "$standard"; return; fi
+  read -r -p "$text${standard:+ [$standard]}: " antwort </dev/tty
+  echo "${antwort:-$standard}"
+}
+env_setzen() {   # env_setzen NAME WERT – setzt/ersetzt eine Zeile in .env
+  local name="$1" wert="$2"
+  python3 - "$ZIEL/.env" "$name" "$wert" <<'PY'
+import sys, re
+pfad, name, wert = sys.argv[1:4]
+zeilen = open(pfad).read().splitlines()
+neu = f"{name}={wert}"
+for i, z in enumerate(zeilen):
+    if re.match(rf"^{re.escape(name)}=", z):
+        zeilen[i] = neu
+        break
+else:
+    zeilen.append(neu)
+open(pfad, "w").write("\n".join(zeilen) + "\n")
+PY
+}
+env_lesen() { grep -E "^$1=" "$ZIEL/.env" 2>/dev/null | head -1 | cut -d= -f2- || true; }
+
+[ "$(id -u)" = 0 ] || { rot "Bitte als root ausführen (z. B. „sudo bash plattform-einrichten.sh“)."; exit 1; }
+# shellcheck source=/dev/null
+. /etc/os-release
+[ "${ID:-}" = ubuntu ] || gelb "Hinweis: gebaut für Ubuntu 24.04/26.04, gefunden: ${PRETTY_NAME:-unbekannt}. Es wird trotzdem versucht."
+if [ -d /opt/buchhaltung ]; then
+  gelb "ACHTUNG: Auf diesem Server liegt eine Buchhaltung (/opt/buchhaltung). Die Plattform gehört auf einen EIGENEN Server."
+  [ "$(frage 'Trotzdem fortfahren? (j/n)' n)" = j ] || exit 1
+fi
+
+# ------------------------------------------------------------------------------------------ System
+titel "1/5 System aktualisieren und absichern"
+apt-get update -q
+if [ -z "${OHNE_SYSTEMUPDATE:-}" ]; then
+  apt-get -yq -o Dpkg::Options::=--force-confold upgrade
+fi
+PAKETE="git ufw unattended-upgrades curl python3 sqlite3"
+command -v docker >/dev/null 2>&1 || PAKETE="docker.io $PAKETE"
+docker compose version >/dev/null 2>&1 || PAKETE="docker-compose-v2 $PAKETE"
+# shellcheck disable=SC2086  # Paketliste bewusst als einzelne Wörter
+apt-get -yq install $PAKETE
+dpkg-reconfigure -f noninteractive unattended-upgrades
+systemctl enable --now docker
+if [ -z "${OHNE_FIREWALL:-}" ]; then
+  ufw allow OpenSSH >/dev/null
+  ufw allow 80/tcp >/dev/null
+  ufw allow 443/tcp >/dev/null
+  ufw allow 443/udp >/dev/null
+  ufw --force enable >/dev/null
+  gruen "Firewall: nur SSH, HTTP, HTTPS."
+fi
+gruen "System aktuell, automatische Sicherheitsupdates an."
+
+# ------------------------------------------------------------------------------------------ Programm
+titel "2/5 Programm holen"
+if [ -d "$ZIEL/.git" ]; then
+  git -C "$ZIEL" fetch -q --depth 1 origin "$BRANCH"
+  git -C "$ZIEL" checkout -q -B "$BRANCH" FETCH_HEAD
+  gruen "Programm aktualisiert ($(git -C "$ZIEL" rev-parse --short HEAD))."
+elif [ -f "$ZIEL/docker-compose.yml" ]; then
+  gelb "$ZIEL enthält schon die Plattform (ohne git) – wird so verwendet."
+else
+  git clone -q --depth 1 --branch "$BRANCH" "$REPO_URL" "$ZIEL"
+  gruen "Programm geholt nach $ZIEL."
+fi
+cd "$ZIEL"
+install -d -o 1000 -g 1000 -m 750 daten/plattform
+install -d -m 700 daten/beszel sicherungen
+
+# ------------------------------------------------------------------------------------------ Einstellungen
+titel "3/5 Einstellungen"
+NEU_ENV=""
+if [ ! -f .env ]; then
+  cp .env.example .env
+  NEU_ENV=1
+fi
+chmod 600 .env
+if [ -z "$(env_lesen PLATTFORM_SCHLUESSEL)" ]; then
+  env_setzen PLATTFORM_SCHLUESSEL "$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+  gruen "Hauptschlüssel erzeugt (in $ZIEL/.env – bitte zusätzlich sicher aufbewahren)."
+fi
+IP=$(curl -4 -fsS --max-time 10 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+DOMAIN_ALT="$(env_lesen PLATTFORM_DOMAIN)"
+[ "$DOMAIN_ALT" = "verwaltung.example.de" ] && DOMAIN_ALT=""
+if [ -n "${PLATTFORM_DOMAIN:-}" ]; then
+  DOMAIN="$PLATTFORM_DOMAIN"
+elif [ -n "$DOMAIN_ALT" ] && [ -z "$NEU_ENV" ]; then
+  DOMAIN="$DOMAIN_ALT"
+  echo "Adresse: $DOMAIN (aus .env)"
+else
+  echo "Öffentliche IP-Adresse dieses Servers: $IP"
+  echo "Adresse der Plattform: eigene Subdomain (z. B. verwaltung.example.de – DNS-Einträge Typ A für diese UND für"
+  echo "beszel.verwaltung.example.de müssen auf $IP zeigen) oder leer lassen für eine kostenlose Adresse aus der IP."
+  DOMAIN=$(frage "Adresse" "")
+  [ -n "$DOMAIN" ] || DOMAIN="$(echo "$IP" | tr . -).sslip.io"
+fi
+DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN%%/*}"
+env_setzen PLATTFORM_DOMAIN "$DOMAIN"
+echo "Verwende: https://$DOMAIN"
+
+if [ -n "$NEU_ENV" ] || [ -n "${WARN_EMPFAENGER:-}" ]; then
+  EMPF="${WARN_EMPFAENGER:-$(frage 'E-Mail-Adresse für Warnungen (optional, später änderbar)' '')}"
+  [ -n "$EMPF" ] && env_setzen WARN_EMPFAENGER "$EMPF"
+  if [ -z "${NICHT_INTERAKTIV:-}" ] && [ "$(frage 'E-Mail-Versand (SMTP) jetzt einrichten? (j/n)' n)" = j ]; then
+    env_setzen SMTP_HOST "$(frage 'SMTP-Server (z. B. smtp.ionos.de)' smtp.ionos.de)"
+    env_setzen SMTP_PORT "$(frage 'Port (587 = STARTTLS, 465 = SSL)' 587)"
+    [ "$(env_lesen SMTP_PORT)" = 465 ] && env_setzen SMTP_VERSCHLUESSELUNG ssl
+    env_setzen SMTP_BENUTZER "$(frage 'Benutzername (meist die E-Mail-Adresse)' "$EMPF")"
+    read -r -s -p "Passwort des Postfachs: " SMTP_PW </dev/tty; echo
+    env_setzen SMTP_PASSWORT "$SMTP_PW"
+    env_setzen SMTP_ABSENDER "$(frage 'Absender' "Server-Verwaltung <$(env_lesen SMTP_BENUTZER)>")"
+  fi
+fi
+
+# ------------------------------------------------------------------------------------------ Start
+titel "4/5 Plattform starten"
+docker compose up -d --build --remove-orphans 2>&1 | tail -5
+printf 'Warte auf den Start '
+for _ in $(seq 1 60); do
+  docker compose exec -T plattform python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/gesund', timeout=3)" >/dev/null 2>&1 && break
+  printf '.'; sleep 2
+done
+echo
+docker compose exec -T plattform python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/gesund', timeout=3)" >/dev/null \
+  || { rot "Plattform startet nicht. Protokoll: cd $ZIEL && docker compose logs --tail 50 plattform"; exit 1; }
+ZUGANG=$(docker compose exec -T plattform python -m plattform.cli benutzer-anlegen admin --wenn-fehlt)
+gruen "Plattform läuft."
+
+# Tägliche Sicherung der Plattform-Datenbank (14 Tage aufbewahren)
+cat > /usr/local/bin/verwaltung-sicherung <<SKRIPT
+#!/usr/bin/env bash
+# Sichert die Datenbank der Server-Verwaltung nach $ZIEL/sicherungen (die letzten 14 behalten).
+set -euo pipefail
+cd "$ZIEL"
+STAND=\$(date +%Y-%m-%d_%H%M%S)
+sqlite3 daten/plattform/plattform.db ".backup 'sicherungen/plattform_\$STAND.db'"
+gzip -f "sicherungen/plattform_\$STAND.db"
+ls -1t sicherungen/plattform_*.db.gz | tail -n +15 | xargs -r rm -f
+echo "Gesichert: sicherungen/plattform_\$STAND.db.gz"
+SKRIPT
+chmod 755 /usr/local/bin/verwaltung-sicherung
+cat > /etc/systemd/system/verwaltung-sicherung.service <<'EOF'
+[Unit]
+Description=Server-Verwaltung: Datenbank sichern
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/verwaltung-sicherung
+EOF
+cat > /etc/systemd/system/verwaltung-sicherung.timer <<'EOF'
+[Unit]
+Description=Server-Verwaltung: täglich sichern
+
+[Timer]
+OnCalendar=*-*-* 02:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now verwaltung-sicherung.timer >/dev/null 2>&1
+gruen "Tägliche Sicherung der Plattform-Datenbank nach $ZIEL/sicherungen."
+
+# ------------------------------------------------------------------------------------------ HTTPS
+titel "5/5 HTTPS prüfen"
+printf 'Warte auf das Zertifikat '
+OK=""
+for _ in $(seq 1 40); do
+  if curl -fsS --max-time 5 "https://$DOMAIN/gesund" >/dev/null 2>&1; then OK=1; break; fi
+  printf '.'; sleep 3
+done
+echo
+if [ -n "$OK" ]; then gruen "HTTPS aktiv: https://$DOMAIN"; else
+  gelb "HTTPS antwortet noch nicht. Häufig nur eine Frage von Minuten (DNS). Prüfen: cd $ZIEL && docker compose logs caddy --tail 30"
+fi
+
+# ------------------------------------------------------------------------------------------ Ergebnis
+titel "Fertig"
+cat <<EOF
+
+  Plattform:          https://$DOMAIN
+EOF
+if echo "$ZUGANG" | grep -q "Passwort:"; then
+  while IFS= read -r zeile; do echo "  $zeile"; done <<< "$ZUGANG"
+  echo "  (Bitte notieren! Beim ersten Anmelden wird die Zwei-Faktor-Anmeldung mit dem Handy eingerichtet.)"
+else
+  echo "  Zugang:             unverändert (Benutzer admin gibt es schon)."
+fi
+cat <<EOF
+
+  Diagramme (Beszel): https://beszel.$DOMAIN  – beim ersten Aufruf ein Beszel-Konto anlegen und
+                      Schlüssel + Token in $ZIEL/.env eintragen (EINRICHTUNG.md, „Beszel verbinden“).
+
+  Nützlich:           Einstellungen:  nano $ZIEL/.env   danach: cd $ZIEL && docker compose up -d
+                      Protokoll:      cd $ZIEL && docker compose logs --tail 50
+                      Aktualisieren:  bash plattform-einrichten.sh   (erneut ausführen)
+                      Sicherung:      verwaltung-sicherung   (läuft täglich automatisch)
+EOF

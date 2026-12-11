@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block titel %}{{ s.name }} bearbeiten{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>{{ s.name }} bearbeiten</h1>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Name <input name="name" value="{{ s.name }}" maxlength="80" required></label>
+    <label>Notiz (z. B. Ansprechpartner, Vertragsdaten – keine Passwörter)
+      <textarea name="notiz" rows="4" maxlength="2000">{{ s.notiz or '' }}</textarea></label>
+    <label>Warn-E-Mails stumm schalten
+      <select name="stumm_stunden">
+        <option value="">{% if s.stumm_bis %}unverändert (stumm bis {{ s.stumm_bis|datum_zeit }}){% else %}nein (unverändert){% endif %}</option>
+        <option value="2">für 2 Stunden (Wartung)</option>
+        <option value="24">für 1 Tag</option>
+        <option value="168">für 1 Woche</option>
+        {% if s.stumm_bis %}<option value="0">wieder einschalten</option>{% endif %}
+      </select></label>
+    <button name="knopf" value="speichern">Speichern</button>
+  </form>
+</section>
+<section class="karte schmal gefahrzone">
+  <h2>Server entfernen</h2>
+  <p>Entfernt den Server aus der Übersicht. Sein Agent verliert sofort den Zugang zur Plattform. Auf dem Server selbst
+    ändert sich nichts – die Buchhaltung läuft weiter. Zum vollständigen Entfernen danach auf dem Server
+    <code>sudo plattform-agent-entfernen</code> ausführen.</p>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Zur Bestätigung den Namen „{{ s.name }}“ eintippen <input name="bestaetigung" autocomplete="off" required></label>
+    <button name="knopf" value="entfernen" class="gefahr">Server entfernen</button>
+  </form>
+</section>
+{% endblock %}

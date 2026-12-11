@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block titel %}Protokoll{% endblock %}
+{% block inhalt %}
+<div class="kopfzeile">
+  <h1>Protokoll</h1>
+  <form method="get" class="inline">
+    <label>Server <select name="server">
+      <option value="">alle</option>
+      {% for s in server %}<option value="{{ s.id }}" {{ 'selected' if s.id == server_id }}>{{ s.name }}</option>{% endfor %}
+    </select></label>
+    <button class="klein">Anzeigen</button>
+  </form>
+</div>
+<p class="leise">Wer hat wann was gemacht – alle Anmeldungen an der Plattform, alle Aktionen mit Ergebnis, neue Server.</p>
+<div class="tabelle-rahmen">
+<table>
+  <thead><tr><th>Zeit</th><th>Wer</th><th>Server</th><th>Was</th><th>Ergebnis</th><th>Einzelheiten</th></tr></thead>
+  <tbody>
+  {% for p in eintraege %}
+  <tr><td class="nowrap">{{ p.zeit|datum_zeit }}</td><td>{{ p.benutzer or '' }}</td><td>{{ p.server_name or '' }}</td>
+      <td>{{ p.aktion }}</td><td class="status-{{ p.ergebnis }}">{{ p.ergebnis or '' }}</td><td><small>{{ p.details or '' }}</small></td></tr>
+  {% else %}<tr><td colspan="6">Noch keine Einträge.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+<p>{% if seite > 1 %}<a href="{{ url_for('web.protokoll', server=server_id, seite=seite - 1) }}">← neuere</a>{% endif %}
+   {% if weitere %}<a href="{{ url_for('web.protokoll', server=server_id, seite=seite + 1) }}">ältere →</a>{% endif %}</p>
+{% endblock %}

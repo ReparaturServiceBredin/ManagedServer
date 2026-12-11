@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block titel %}Mein Zugang{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>Passwort ändern</h1>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Bisheriges Passwort <input type="password" name="alt" autocomplete="current-password" required></label>
+    <label>Neues Passwort (mind. 12 Zeichen) <input type="password" name="neu" autocomplete="new-password" minlength="12" required></label>
+    <label>Neues Passwort wiederholen <input type="password" name="neu2" autocomplete="new-password" minlength="12" required></label>
+    <button>Speichern</button>
+  </form>
+  <p class="leise">Handy verloren? Die Zwei-Faktor-Anmeldung kann auf dem Plattform-Server zurückgesetzt werden
+    (siehe EINRICHTUNG.md, Abschnitt „Zugang verloren“).</p>
+</section>
+{% endblock %}

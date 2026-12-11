@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block titel %}Server verbinden{% endblock %}
+{% block inhalt %}
+<section class="karte">
+  <h1>„{{ name }}“ verbinden</h1>
+  <ol class="schritte">
+    <li>Auf dem neuen Kundenserver anmelden: <code>ssh root@&lt;IP-Adresse des Kundenservers&gt;</code></li>
+    <li>Diesen Befehl einfügen und mit Enter ausführen:
+      <pre class="befehl kopierbar">{{ befehl }}</pre>
+      <button type="button" class="klein" data-kopieren="{{ befehl }}">Befehl kopieren</button></li>
+    <li>Nach etwa einer Minute erscheint der Server in der <a href="{{ url_for('web.uebersicht') }}">Übersicht</a>.</li>
+  </ol>
+  <p>Einmal-Code: <strong class="code">{{ code }}</strong> – gilt {{ stunden }} Stunden und nur für einen Server.
+    Er wird nur jetzt angezeigt.</p>
+</section>
+{% endblock %}

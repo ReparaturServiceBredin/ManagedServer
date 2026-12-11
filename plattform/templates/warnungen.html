@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% block titel %}Warnungen{% endblock %}
+{% block kopf %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block inhalt %}
+<h1>Warnungen</h1>
+<section class="karte">
+  <h2>Offen ({{ offen|length }})</h2>
+  {% if offen %}
+  <table>
+    <thead><tr><th>Server</th><th>Art</th><th>seit</th><th>Beschreibung</th></tr></thead>
+    <tbody>{% for w in offen %}
+      <tr><td><a href="{{ url_for('web.server_detail', server_id=w.server_id) }}">{{ w.server_name }}</a></td>
+          <td class="schlecht">{{ typen[w.typ] }}</td><td class="nowrap">{{ w.seit|datum_zeit }}</td><td class="vorformatiert">{{ w.text }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<p>Alles in Ordnung – keine offenen Warnungen.</p>{% endif %}
+</section>
+<section class="karte">
+  <h2>Zuletzt behoben</h2>
+  {% if erledigt %}
+  <table>
+    <thead><tr><th>Server</th><th>Art</th><th>von</th><th>bis</th></tr></thead>
+    <tbody>{% for w in erledigt %}
+      <tr><td>{{ w.server_name }}</td><td>{{ typen[w.typ] }}</td><td>{{ w.seit|datum_zeit }}</td><td>{{ w.behoben|datum_zeit }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% else %}<p>Noch keine.</p>{% endif %}
+</section>
+{% endblock %}

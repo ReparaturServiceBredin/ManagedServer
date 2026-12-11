@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block kopf %}{% if a.status in ('wartet', 'laeuft') %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block titel %}{{ info.titel }}{% endblock %}
+{% block inhalt %}
+<section class="karte">
+  <h1>{{ info.titel }} – {{ a.server_name }}</h1>
+  <dl>
+    <dt>Status</dt><dd class="status-{{ a.status }}"><strong>{{ status_text[a.status] }}</strong>
+      {% if a.status in ('wartet', 'laeuft') %}<span class="drehen"></span> <small class="leise">(Seite aktualisiert sich alle 5 Sekunden)</small>{% endif %}</dd>
+    <dt>Angefordert</dt><dd>{{ a.erstellt|datum_zeit }} von {{ a.benutzer }}</dd>
+    {% if a.gestartet %}<dt>Gestartet</dt><dd>{{ a.gestartet|datum_zeit }}</dd>{% endif %}
+    {% if a.beendet %}<dt>Beendet</dt><dd>{{ a.beendet|datum_zeit }}</dd>{% endif %}
+  </dl>
+  {% if a.status == 'wartet' %}<p class="leise">Der Server holt Aufträge alle 15 Sekunden ab. Ist er offline, verfällt der
+    Auftrag nach {{ info.gueltig_minuten }} Minuten automatisch.</p>{% endif %}
+  {% if a.aktion == 'passwort_zuruecksetzen' and a.status == 'erfolgreich' %}
+    {% if a.geheim %}
+    <form method="post" action="{{ url_for('web.passwort_anzeigen', auftrag_id=a.id) }}" class="hinweis ok">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <p>Das neue Passwort liegt bereit. Es wird <strong>nur ein einziges Mal</strong> angezeigt und danach gelöscht
+        (spätestens 30 Minuten nach dem Zurücksetzen).</p>
+      <button>Passwort jetzt anzeigen</button>
+    </form>
+    {% else %}
+    <p class="hinweis">Passwort: {{ a.geheim_angezeigt or 'nicht mehr verfügbar' }}</p>
+    {% endif %}
+  {% endif %}
+  {% if a.meldung %}
+  <h2>Ausgabe</h2>
+  <pre class="ausgabe">{{ a.meldung }}</pre>
+  {% endif %}
+  <p><a href="{{ url_for('web.server_detail', server_id=a.server_id) }}">Zurück zum Server</a></p>
+</section>
+{% endblock %}

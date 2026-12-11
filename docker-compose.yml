@@ -1,0 +1,56 @@
+# Server-Verwaltung: Plattform + Wächter + Beszel (Diagramme) hinter Caddy (HTTPS).
+# Einstellungen: .env (Vorlage: .env.example). Start: docker compose up -d --build
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PLATTFORM_DOMAIN: ${PLATTFORM_DOMAIN:?PLATTFORM_DOMAIN fehlt in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_daten:/data
+      - caddy_konfig:/config
+    depends_on:
+      - plattform
+
+  plattform:
+    build: .
+    image: verwaltung:latest
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./daten/plattform:/daten
+    expose:
+      - "8000"
+
+  waechter:
+    build: .
+    image: verwaltung:latest
+    restart: unless-stopped
+    env_file: .env
+    command: ["python", "-m", "plattform.waechter"]
+    volumes:
+      - ./daten/plattform:/daten
+    depends_on:
+      - plattform
+    healthcheck:
+      disable: true
+
+  beszel:
+    image: henrygd/beszel:latest
+    restart: unless-stopped
+    profiles: ["beszel"]
+    environment:
+      APP_URL: https://beszel.${PLATTFORM_DOMAIN}
+    volumes:
+      - ./daten/beszel:/beszel_data
+    expose:
+      - "8090"
+
+volumes:
+  caddy_daten:
+  caddy_konfig:

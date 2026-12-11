@@ -1,0 +1,15 @@
+# HTTPS mit automatischem Zertifikat (Let's Encrypt). Die Adressen kommen aus .env (PLATTFORM_DOMAIN).
+{$PLATTFORM_DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy plattform:8000
+}
+
+# Beszel (Diagramme): eigene Adresse beszel.<PLATTFORM_DOMAIN>
+beszel.{$PLATTFORM_DOMAIN} {
+	encode gzip
+	reverse_proxy beszel:8090
+}

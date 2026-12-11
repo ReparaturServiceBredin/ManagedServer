@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block titel %}Fehler{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>{% if fehler.code == 404 %}Nicht gefunden{% elif fehler.code == 403 %}Kein Zugriff{% else %}Das hat nicht geklappt{% endif %}</h1>
+  <p>{{ fehler.description }}</p>
+  <p><a href="{{ url_for('web.uebersicht') }}">Zur Übersicht</a></p>
+</section>
+{% endblock %}

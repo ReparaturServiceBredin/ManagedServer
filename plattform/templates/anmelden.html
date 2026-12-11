@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block titel %}Anmelden{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>Anmelden</h1>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Benutzername <input name="name" autocomplete="username" required autofocus></label>
+    <label>Passwort <input name="passwort" type="password" autocomplete="current-password" required></label>
+    <button>Weiter</button>
+  </form>
+  <p class="leise">Danach fragt die Seite nach dem 6-stelligen Code aus Ihrer Authenticator-App.</p>
+</section>
+{% endblock %}

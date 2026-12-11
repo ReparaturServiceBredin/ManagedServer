@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block titel %}Neues Passwort{% endblock %}
+{% block inhalt %}
+<section class="karte schmal">
+  <h1>Neues Inhaber-Passwort – {{ a.server_name }}</h1>
+  <p class="passwort kopierbar">{{ passwort }}</p>
+  <p><button type="button" class="klein" data-kopieren="{{ passwort }}">In die Zwischenablage kopieren</button></p>
+  <div class="hinweis fehler">
+    <p><strong>Jetzt notieren!</strong> Dieses Passwort wird nicht noch einmal angezeigt und ist auf der Plattform
+      bereits gelöscht.</p>
+  </div>
+  <p>Anmeldung in der Buchhaltung: Benutzername <strong>leer lassen</strong>, dieses Passwort eingeben. Den Kunden bitten,
+    es danach unter Einstellungen → Anmeldung &amp; Benutzer zu ändern. Am besten telefonisch mitteilen, nicht per E-Mail.</p>
+  <p><a href="{{ url_for('web.server_detail', server_id=a.server_id) }}">Zurück zum Server</a></p>
+</section>
+{% endblock %}
