@@ -140,7 +140,7 @@ jobs:
           grep -q "unverändert (Benutzer admin gibt es schon)" zweiter-lauf.log
           $DC exec -T plattform python -m plattform.cli server | grep -q CI-Kunde
           sudo /usr/local/bin/verwaltung-sicherung
-          ls "$ZIEL"/sicherungen/plattform_*.db.gz
+          sudo sh -c "ls -l $ZIEL/sicherungen/plattform_*.db.gz"
 
       - name: Agent entfernen
         run: |
