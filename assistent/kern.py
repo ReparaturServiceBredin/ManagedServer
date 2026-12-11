@@ -261,6 +261,8 @@ def merkliste_laden():
 
 def merkliste_speichern(daten):
     """Speichert nur Adressen und Namen – niemals Passwörter."""
-    erlaubt = {k: daten.get(k) for k in ("plattform_ip", "plattform_benutzer", "adresse", "warn_email", "kunden")}
+    erlaubt = {k: daten.get(k) for k in ("plattform_ip", "plattform_benutzer", "adresse", "warn_email", "kunden",
+                                          "plattform_url", "plattform_eingerichtet", "email_eingerichtet",
+                                          "beszel_eingerichtet")}
     (daten_ordner() / "einstellungen.json").write_text(json.dumps(erlaubt, ensure_ascii=False, indent=2),
                                                       encoding="utf-8")

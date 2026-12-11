@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Server-Verwaltung – Einrichtungs-Assistent</title>
+<style>/*STIL*/</style>
+</head>
+<body>
+<header class="leiste">
+  <span class="marke">Server-Verwaltung</span>
+  <span class="etikett">Einrichtungs-Assistent</span>
+  <nav id="navigation">
+    <a href="#" data-seite="start" class="aktiv">Übersicht</a>
+    <a href="#" data-seite="plattform">1 · Plattform</a>
+    <a href="#" data-seite="email">2 · E-Mail &amp; Beszel</a>
+    <a href="#" data-seite="kunden">3 · Kundenserver</a>
+  </nav>
+  <button type="button" class="knopf-hell" id="plattform-oeffnen">Plattform öffnen ↗</button>
+</header>
+
+<section class="zugangsleiste">
+  <div class="zugang-titel">
+    <strong>Plattform-Server</strong>
+    <span class="leise">Ihr eigener kleiner Server für die Verwaltung</span>
+  </div>
+  <label>IP-Adresse<input id="plattform_ip" placeholder="z. B. 85.215.10.20" autocomplete="off" spellcheck="false"></label>
+  <label class="schmal">Benutzer<input id="plattform_benutzer" value="root" autocomplete="off" spellcheck="false"></label>
+  <label>Passwort<input id="plattform_passwort" type="password" placeholder="Root-Passwort von IONOS" autocomplete="off"></label>
+  <span class="schloss" title="Passwörter werden nicht gespeichert">🔒 wird nicht gespeichert</span>
+</section>
+
+<main>
+  <!-- ============================================================ Übersicht -->
+  <div class="seite" id="seite-start">
+    <div class="kopfzeile">
+      <h1>Übersicht</h1>
+      <div class="kennzahlen">
+        <span><b id="zahl-kunden">0</b> Kundenserver verbunden</span>
+        <span id="zahl-plattform" class="leise">Plattform noch nicht eingerichtet</span>
+      </div>
+    </div>
+
+    <div class="schritte">
+      <article class="schritt" id="schritt-plattform">
+        <div class="nummer">1</div>
+        <div class="schritt-text">
+          <h2>Plattform einrichten</h2>
+          <p class="leise">Richtet Ihren Verwaltungs-Server ein: Weboberfläche, HTTPS, Warnungen, Sicherungen.</p>
+          <p class="stand"></p>
+        </div>
+        <button type="button" data-gehe="plattform">Einrichten</button>
+      </article>
+      <article class="schritt" id="schritt-email">
+        <div class="nummer">2</div>
+        <div class="schritt-text">
+          <h2>E-Mail-Warnungen</h2>
+          <p class="leise">Postfach eintragen, damit Warnungen bei Ihnen ankommen.</p>
+          <p class="stand"></p>
+        </div>
+        <button type="button" data-gehe="email">Eintragen</button>
+      </article>
+      <article class="schritt" id="schritt-kunden">
+        <div class="nummer">3</div>
+        <div class="schritt-text">
+          <h2>Kundenserver verbinden</h2>
+          <p class="leise">Für jeden Kunden einmal – danach erscheint er in der Plattform.</p>
+          <p class="stand"></p>
+        </div>
+        <button type="button" data-gehe="kunden">Verbinden</button>
+      </article>
+    </div>
+
+    <div class="karte">
+      <div class="kopfzeile">
+        <h2>Verbundene Kundenserver</h2>
+        <button type="button" class="klein zweitrangig" data-gehe="kunden">+ Kundenserver verbinden</button>
+      </div>
+      <div class="tabelle-rahmen">
+        <table class="uebersicht">
+          <thead><tr><th>Status</th><th>Server</th><th>IP-Adresse</th><th>Verbunden am</th><th></th></tr></thead>
+          <tbody id="kunden-tabelle"></tbody>
+        </table>
+      </div>
+      <p class="leise klein-text">Auslastung, Version, Sicherungen und Warnungen sehen Sie live in der Plattform
+        – Knopf <b>„Plattform öffnen“</b> oben rechts.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================ 1 Plattform -->
+  <div class="seite" id="seite-plattform" hidden>
+    <h1>1 · Plattform einrichten</h1>
+    <div class="raster">
+      <form class="karte" id="form-plattform">
+        <h2>Einstellungen</h2>
+        <label>Adresse der Plattform <span class="leise">(optional)</span>
+          <input name="adresse" id="adresse" placeholder="z. B. verwaltung.meine-firma.de" spellcheck="false">
+        </label>
+        <p class="leise feldhilfe">Leer lassen = kostenlose Adresse <code>&lt;IP&gt;.sslip.io</code>. Für eine eigene
+          Adresse vorher beim Domain-Anbieter einen DNS-Eintrag (Typ A) auf die IP des Plattform-Servers setzen.</p>
+        <label>E-Mail-Adresse für Warnungen
+          <input name="warn_email" id="warn_email" type="email" placeholder="ich@meine-firma.de" spellcheck="false">
+        </label>
+        <div class="knopfreihe">
+          <button type="submit" class="gross">Plattform einrichten</button>
+        </div>
+      </form>
+      <div class="karte erklaerung">
+        <h2>Was passiert?</h2>
+        <ol class="liste">
+          <li>Der Assistent meldet sich per SSH am Plattform-Server an.</li>
+          <li>Er installiert Docker, Firewall und automatische Sicherheitsupdates.</li>
+          <li>Er startet die Plattform mit HTTPS-Zertifikat und legt den Zugang an.</li>
+          <li>Am Ende sehen Sie <b>Adresse, Benutzer, Erstpasswort und Hauptschlüssel</b> – bitte sichern.</li>
+        </ol>
+        <p class="hinweis">Dauer: etwa 5–10 Minuten. Erneut ausführen ist gefahrlos und bringt die Plattform
+          auf den neuesten Stand – Daten und Zugänge bleiben erhalten.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================ 2 E-Mail & Beszel -->
+  <div class="seite" id="seite-email" hidden>
+    <h1>2 · E-Mail-Warnungen &amp; Beszel</h1>
+    <div class="raster">
+      <form class="karte" id="form-email">
+        <h2>Postfach für Warn-E-Mails</h2>
+        <p class="leise">Über dieses Postfach verschickt die Plattform ihre Warnungen. Bei IONOS:
+          Server <code>smtp.ionos.de</code>, Port <code>587</code>, Benutzer = die E-Mail-Adresse.</p>
+        <div class="zweispaltig">
+          <label>SMTP-Server<input name="SMTP_HOST" value="smtp.ionos.de" spellcheck="false"></label>
+          <label>Port<input name="SMTP_PORT" value="587" inputmode="numeric"></label>
+        </div>
+        <label>Benutzer (E-Mail-Adresse)<input name="SMTP_BENUTZER" type="email" placeholder="warnungen@meine-firma.de" spellcheck="false"></label>
+        <label>Passwort des Postfachs<input name="SMTP_PASSWORT" type="password" autocomplete="off"></label>
+        <label>Warnungen gehen an <span class="leise">(leer = unverändert)</span>
+          <input name="WARN_EMPFAENGER" id="warn_empfaenger" type="email" spellcheck="false"></label>
+        <div class="knopfreihe">
+          <button type="submit" class="gross">Speichern</button>
+          <button type="button" class="zweitrangig" id="test-email">Test-E-Mail senden</button>
+        </div>
+      </form>
+      <form class="karte" id="form-beszel">
+        <h2>Beszel – Diagramme <span class="leise">(optional)</span></h2>
+        <ol class="liste">
+          <li>Knopf <b>„Beszel öffnen“</b> → beim ersten Mal ein Beszel-Konto anlegen.</li>
+          <li>In Beszel: <b>Einstellungen → Tokens &amp; Fingerprints</b> → Universal-Token einschalten und
+            auf <b>dauerhaft</b> stellen.</li>
+          <li>Öffentlichen Schlüssel und Token hier einfügen → <b>Speichern</b>.</li>
+          <li>Unter „3 · Kundenserver“ die schon verbundenen Server noch einmal verbinden – das rüstet Beszel nach.</li>
+        </ol>
+        <label>Öffentlicher Schlüssel<input name="BESZEL_SCHLUESSEL" placeholder="ssh-ed25519 AAAA…" spellcheck="false"></label>
+        <label>Universal-Token<input name="BESZEL_TOKEN" spellcheck="false"></label>
+        <div class="knopfreihe">
+          <button type="submit" class="gross">Speichern</button>
+          <button type="button" class="zweitrangig" id="beszel-oeffnen">Beszel öffnen ↗</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================================ 3 Kundenserver -->
+  <div class="seite" id="seite-kunden" hidden>
+    <h1>3 · Kundenserver verbinden</h1>
+    <div class="raster">
+      <form class="karte" id="form-kunde">
+        <h2>Neuer Kundenserver</h2>
+        <label>Name (so erscheint er in der Plattform)<input name="name" placeholder="z. B. Müller GmbH" spellcheck="false"></label>
+        <div class="zweispaltig">
+          <label>IP-Adresse<input name="ip" placeholder="z. B. 85.215.30.40" spellcheck="false"></label>
+          <label>Benutzer<input name="benutzer" value="root" spellcheck="false"></label>
+        </div>
+        <label>Passwort des Kundenservers<input name="passwort" type="password" autocomplete="off"></label>
+        <div class="knopfreihe">
+          <button type="submit" class="gross">Kundenserver verbinden</button>
+        </div>
+      </form>
+      <div class="karte erklaerung">
+        <h2>Was passiert?</h2>
+        <ol class="liste">
+          <li>Die Plattform erzeugt einen Einmal-Code (24 Stunden gültig, nur einmal nutzbar).</li>
+          <li>Auf dem Kundenserver wird damit der kleine Agent installiert.</li>
+          <li>Der Agent meldet sich von sich aus bei der Plattform – kein offener Port, kein Zugang der Plattform
+            zum Kundenserver.</li>
+          <li>Nach etwa einer Minute erscheint der Server in der Übersicht der Plattform.</li>
+        </ol>
+        <p class="hinweis">Erneut verbinden ist gefahrlos: Der Agent wird aktualisiert und Beszel nachgerüstet.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ============================================================ Ablauf (unten) -->
+<aside id="ablauf" class="ablauf" hidden>
+  <div class="ablauf-kopf">
+    <span id="ablauf-zeichen" class="drehen"></span>
+    <div class="ablauf-titel">
+      <strong id="ablauf-titel">…</strong>
+      <span id="ablauf-letzte" class="leise"></span>
+    </div>
+    <button type="button" class="klein zweitrangig" id="ablauf-details">Details anzeigen</button>
+    <button type="button" class="klein zweitrangig" id="ablauf-schliessen" hidden>Schließen</button>
+  </div>
+  <pre id="ablauf-text" class="ausgabe" hidden></pre>
+</aside>
+
+<!-- ============================================================ Dialoge -->
+<dialog id="dlg-zugang" class="dialog breit">
+  <h2>✓ Plattform ist eingerichtet</h2>
+  <p>Bitte jetzt sichern – das <b>Erstpasswort wird nur dieses eine Mal angezeigt</b>.</p>
+  <dl class="zugang">
+    <dt>Adresse</dt><dd><code id="z-url"></code> <button type="button" class="klein zweitrangig" data-kopiere="z-url">Kopieren</button></dd>
+    <dt>Benutzer</dt><dd><code id="z-benutzer"></code></dd>
+    <dt>Erstpasswort</dt><dd><div class="passwort" id="z-passwort"></div>
+      <button type="button" class="klein zweitrangig" data-kopiere="z-passwort">Kopieren</button></dd>
+    <dt>Hauptschlüssel</dt><dd><code id="z-schluessel" class="umbruch"></code>
+      <button type="button" class="klein zweitrangig" data-kopiere="z-schluessel">Kopieren</button></dd>
+  </dl>
+  <p class="hinweis">Den <b>Hauptschlüssel</b> im Passwortmanager aufbewahren. Ohne ihn müssen nach einer
+    Wiederherstellung alle Kundenserver neu verbunden werden.<br>Beim ersten Anmelden richten Sie die
+    Zwei-Faktor-Anmeldung mit einer Authenticator-App ein (QR-Code mit dem Handy scannen).</p>
+  <div class="knopfreihe">
+    <button type="button" class="zweitrangig" id="z-speichern">Als Datei speichern …</button>
+    <button type="button" id="z-oeffnen">Plattform öffnen ↗</button>
+    <button type="button" class="zweitrangig" data-schliessen>Schließen</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-meldung" class="dialog">
+  <h2 id="m-titel"></h2>
+  <p id="m-text" class="vorformatiert"></p>
+  <div class="knopfreihe" id="m-knoepfe"></div>
+</dialog>
+
+<footer>Server-Verwaltung · Einrichtungs-Assistent {{VERSION}}</footer>
+<script>/*SKRIPT*/</script>
+</body>
+</html>

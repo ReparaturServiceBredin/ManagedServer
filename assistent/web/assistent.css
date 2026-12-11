@@ -1,0 +1,90 @@
+/* Ergänzungen für den Einrichtungs-Assistenten – Grundlage ist plattform/static/style.css */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; user-select: none; }
+input, code, pre, .passwort, dd { user-select: text; }
+main { flex: 1; width: 100%; max-width: 1200px; padding-bottom: 7rem; }
+footer { padding: .6rem; }
+[hidden] { display: none !important; }
+
+/* Kopfleiste wie in der Plattform */
+.leiste { position: sticky; top: 0; z-index: 5; gap: 1.4rem; box-shadow: 0 1px 0 rgba(0,0,0,.2); }
+.etikett { font-size: .75rem; padding: .15rem .5rem; border-radius: 99px; background: rgba(255,255,255,.14); color: #dbe6f3; }
+.leiste nav { gap: .3rem; }
+.leiste nav a { padding: .3rem .7rem; border-radius: 6px; color: #dbe6f3; }
+.leiste nav a:hover { text-decoration: none; background: rgba(255,255,255,.08); color: #fff; }
+.leiste nav a.aktiv { background: rgba(255,255,255,.16); color: #fff; font-weight: 600; }
+.knopf-hell { background: #2f73c4; padding: .4rem .9rem; }
+.knopf-hell:hover { background: #3a82d6; }
+
+/* Zugangsdaten des Plattform-Servers */
+.zugangsleiste { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .4rem 1rem; padding: .7rem 1.2rem .8rem;
+  background: #fff; border-bottom: 1px solid var(--rand); }
+.zugangsleiste .zugang-titel { display: flex; flex-direction: column; margin-right: .6rem; align-self: center; }
+.zugangsleiste .zugang-titel .leise { font-size: .8rem; }
+.zugangsleiste label { margin: 0; font-size: .8rem; color: #394150; flex: 1 1 11rem; max-width: 16rem; }
+.zugangsleiste label.schmal { flex: 0 1 7rem; }
+.zugangsleiste input { padding: .4rem .5rem; }
+.schloss { font-size: .8rem; color: var(--grau); align-self: center; }
+
+/* Formulare */
+input:focus { outline: 2px solid #9cc1ea; outline-offset: 0; border-color: var(--blau); }
+.zweispaltig { display: grid; grid-template-columns: 2fr 1fr; gap: 0 .8rem; }
+.feldhilfe { font-size: .85rem; margin: -.2rem 0 .6rem; }
+button.gross { padding: .7rem 1.4rem; font-size: 1rem; }
+button:hover { filter: brightness(1.08); }
+button:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+.raster { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); align-items: start; }
+.erklaerung { background: #fbfcfe; }
+ol.liste { padding-left: 1.2rem; margin: .4rem 0 .8rem; } ol.liste li { margin-bottom: .45rem; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: #eef2f7; padding: .05rem .3rem; border-radius: 4px; }
+.klein-text { font-size: .85rem; margin: .7rem 0 0; }
+
+/* Übersicht: drei Schritte */
+.schritte { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1rem; }
+.schritt { display: flex; flex-direction: column; gap: .6rem; background: #fff; border: 1px solid var(--rand);
+  border-radius: 8px; padding: 1rem 1.2rem; position: relative; }
+.schritt h2 { margin: 0; }
+.schritt p { margin: .2rem 0; }
+.schritt .schritt-text { flex: 1; }
+.schritt button { align-self: flex-start; }
+.nummer { width: 2.1rem; height: 2.1rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  background: #e8edf3; color: #394150; }
+.schritt.erledigt { border-color: #b9dfbb; }
+.schritt.erledigt .nummer { background: var(--gruen); color: #fff; font-size: 0; }
+.schritt.erledigt .nummer::after { content: "✓"; font-size: 1.1rem; }
+.schritt.erledigt button { background: #e8edf3; color: #1c2430; }
+.stand { font-size: .85rem; font-weight: 600; color: var(--gruen); min-height: 1.2em; }
+.schritt:not(.erledigt) .stand { color: var(--grau); font-weight: 500; }
+.leer td { color: var(--grau); text-align: center; padding: 1.4rem; }
+
+/* Ablauf unten */
+.ablauf { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; z-index: 10; background: #fff;
+  border: 1px solid var(--rand); border-radius: 10px; box-shadow: 0 10px 30px rgba(23,50,79,.22); padding: .8rem 1rem; }
+.ablauf-kopf { display: flex; align-items: center; gap: .8rem; }
+.ablauf-titel { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.ablauf-titel .leise { font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: ui-monospace, Consolas, monospace; }
+.ablauf pre.ausgabe { margin: .8rem 0 0; max-height: 42vh; min-height: 12rem; font-size: .8rem; line-height: 1.35;
+  overflow-y: auto; }
+.ablauf.ok { border-color: #b9dfbb; } .ablauf.fehler { border-color: #f2b8b5; }
+.zeichen-ok, .zeichen-fehler { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  color: #fff; font-weight: 700; }
+.zeichen-ok { background: var(--gruen); } .zeichen-fehler { background: var(--rot); }
+.zeichen-ok::after { content: "✓"; } .zeichen-fehler::after { content: "!"; }
+.drehen { width: 1.4rem; height: 1.4rem; border-width: 3px; }
+
+/* Dialoge */
+.dialog { border: 0; border-radius: 12px; padding: 1.4rem 1.6rem; max-width: 560px; width: 92vw;
+  box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.dialog.breit { max-width: 760px; }
+.dialog::backdrop { background: rgba(15,23,32,.45); }
+.dialog h2 { font-size: 1.3rem; }
+dl.zugang { grid-template-columns: 9rem 1fr; align-items: center; margin: 1rem 0; }
+dl.zugang dd { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+dl.zugang .passwort { font-size: 1.3rem; padding: .5rem 1rem; flex: 1; }
+.umbruch { word-break: break-all; }
+#m-text { margin: .6rem 0 1rem; }
+
+@media (max-width: 1000px) { .schritte { grid-template-columns: 1fr; } }
+dl.zugang dd { flex-wrap: nowrap; }
+dl.zugang dd code { flex: 1; }

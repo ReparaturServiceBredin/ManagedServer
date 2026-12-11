@@ -23,7 +23,11 @@ jobs:
       - name: Tests des Assistenten (unter Windows)
         run: python -m pytest -q tests/test_assistent.py
       - name: EXE bauen
-        run: pyinstaller --noconfirm --onefile --windowed --name Server-Verwaltung-Assistent --collect-submodules assistent assistent_start.py
+        run: >-
+          pyinstaller --noconfirm --onefile --windowed --name Server-Verwaltung-Assistent
+          --collect-submodules assistent --collect-data webview
+          --add-data "assistent/web;assistent/web" --add-data "plattform/static/style.css;plattform/static"
+          assistent_start.py
       - name: EXE prüfen (Selbsttest und Fenster öffnet sich)
         shell: pwsh
         run: |
@@ -32,15 +36,34 @@ jobs:
           Get-Content selbsttest.txt
           if ($p.ExitCode -ne 0) { throw "Selbsttest fehlgeschlagen" }
           $env:APPDATA = "$env:RUNNER_TEMP\appdata"
+          # Fenster (WebView2) öffnen, Oberfläche prüfen, schließen
+          $p = Start-Process -FilePath $exe -ArgumentList "--fensterpruefung","$PWD\fenster.txt" -PassThru
+          if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw "Fensterprüfung hängt" }
+          Get-Content fenster.txt
+          if (-not (Select-String -Path fenster.txt -Pattern "^OK" -Quiet)) { throw "Fenster nicht in Ordnung" }
+          # Normal starten, Bildschirmfoto, beenden
           $fenster = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 15
+          Start-Sleep -Seconds 20
           if ($fenster.HasExited) { throw "Assistent hat sich sofort wieder beendet (Code $($fenster.ExitCode))" }
-          Stop-Process -Id $fenster.Id -Force
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bild = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bild).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bild.Save("$PWD\bildschirmfoto.png")
+          } catch { "Bildschirmfoto nicht möglich: $_" }
+          Get-Process | Where-Object { $_.ProcessName -like "Server-Verwaltung*" } | Stop-Process -Force
           "Größe: {0:N1} MB" -f ((Get-Item $exe).Length / 1MB)
       - uses: actions/upload-artifact@v4
         with:
           name: Server-Verwaltung-Assistent
           path: dist/Server-Verwaltung-Assistent.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bildschirmfoto
+          path: bildschirmfoto.png
+          if-no-files-found: ignore
       - name: Als Download bereitstellen (Releases → „Einrichtungs-Assistent“)
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         shell: bash

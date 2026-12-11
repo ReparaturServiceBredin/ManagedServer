@@ -32,6 +32,12 @@ class FalscheVerbindung:
     def datei_schreiben(self, pfad, inhalt, rechte="600"):
         self.dateien[pfad] = inhalt
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        pass
+
 
 ENV = "PLATTFORM_DOMAIN=verwaltung.example.de\nPLATTFORM_SCHLUESSEL=geheim123\nSMTP_HOST=\n# Kommentar\n"
 
@@ -148,6 +154,7 @@ def test_verbindung_unerreichbar_klare_meldung():
 def test_selbsttest_schreibt_ergebnis(tmp_path):
     pytest.importorskip("paramiko")
     pytest.importorskip("tkinter")
+    pytest.importorskip("webview")
     datei = tmp_path / "ergebnis.txt"
     assert start.main(["--selbsttest", "--ergebnis", str(datei)]) == 0
     assert datei.read_text(encoding="utf-8").startswith("OK")
@@ -165,3 +172,101 @@ def test_fingerabdruck_vergessen(tmp_path):
                      "11.2.3.4 ssh-ed25519 DDD\n", encoding="utf-8")
     kern.fingerabdruck_vergessen("1.2.3.4", datei)
     assert datei.read_text(encoding="utf-8") == "5.6.7.8 ssh-ed25519 CCC\n11.2.3.4 ssh-ed25519 DDD\n"
+
+
+# ------------------------------------------------------------------------------------------ Fenster (Api)
+from assistent import fenster  # noqa: E402
+
+ZUGANG = {"plattform_ip": "1.2.3.4", "plattform_benutzer": "root", "plattform_passwort": "pw"}
+
+
+def api_mit(server):
+    """Api, deren SSH-Verbindungen je IP aus `server` kommen; merkt sich die benutzten Zugangsdaten."""
+    benutzt = []
+
+    def verbindung(host, passwort=None, benutzer="root"):
+        benutzt.append((host, passwort, benutzer))
+        return server[host]
+    api = fenster.Api(verbindung)
+    api.benutzt = benutzt
+    return api
+
+
+def test_seite_ist_vollstaendig():
+    html = fenster.seite()
+    assert "/*STIL*/" not in html and "/*SKRIPT*/" not in html and "{{VERSION}}" not in html
+    assert "--blau" in html          # Stil der Plattform eingebettet
+    assert "pywebviewready" in html
+
+
+def test_api_plattform_einrichten_merkt_ohne_passwort():
+    v = FalscheVerbindung({"plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": ENV})
+    api = api_mit({"1.2.3.4": v})
+    r = api.plattform_einrichten(dict(ZUGANG, adresse="verwaltung.example.de", warn_email="a@b.de"))
+    assert r["ok"] and r["zugang"]["passwort"] == "Abc-123-xyz"
+    assert r["merk"]["plattform_url"] == "https://verwaltung.example.de"
+    gespeichert = (kern.daten_ordner() / "einstellungen.json").read_text(encoding="utf-8")
+    assert "pw" not in json.loads(gespeichert).values() and "Abc-123-xyz" not in gespeichert
+    assert "geheim123" not in gespeichert        # Hauptschlüssel wird nicht gespeichert
+
+
+def test_api_fehlender_zugang_und_fehler():
+    api = api_mit({})
+    r = api.plattform_einrichten({"plattform_ip": "", "plattform_passwort": ""})
+    assert not r["ok"] and "IP-Adresse und Passwort" in r["fehler"]
+    r = api.kunde_verbinden(dict(ZUGANG, name="A", ip="", passwort=""))
+    assert not r["ok"] and "Name, IP-Adresse und Passwort" in r["fehler"]
+
+
+def test_api_kunde_verbinden_und_liste():
+    p = FalscheVerbindung({"plattform.cli code": "ABCD-EFGH-JK23\n"}, {"/opt/verwaltung/.env": ENV})
+    k = FalscheVerbindung({"/opt/buchhaltung": "ja", "agent.conf": "nein"})
+    api = api_mit({"1.2.3.4": p, "5.6.7.8": k})
+    r = api.kunde_verbinden(dict(ZUGANG, name="Müller GmbH", ip="5.6.7.8", passwort="kpw"))
+    assert r["ok"] and r["merk"]["kunden"][0]["name"] == "Müller GmbH"
+    assert ("5.6.7.8", "kpw", "root") in api.benutzt
+    r = api.kunde_verbinden(dict(ZUGANG, name="Müller GmbH (neu)", ip="5.6.7.8", passwort="kpw"))
+    assert [x["name"] for x in r["merk"]["kunden"]] == ["Müller GmbH (neu)"]   # gleiche IP ersetzt
+
+
+def test_api_einstellungen():
+    v = FalscheVerbindung({}, {"/opt/verwaltung/.env": ENV})
+    api = api_mit({"1.2.3.4": v})
+    r = api.einstellungen_speichern(dict(ZUGANG, SMTP_HOST="smtp.ionos.de", SMTP_PORT="465",
+                                         SMTP_BENUTZER="w@firma.de", SMTP_PASSWORT="mailpw"))
+    env = v.dateien["/opt/verwaltung/.env"]
+    assert r["ok"] and r["merk"]["email_eingerichtet"] == "w@firma.de"
+    assert "SMTP_VERSCHLUESSELUNG=ssl" in env and "SMTP_ABSENDER=Server-Verwaltung <w@firma.de>" in env
+    # ohne Postfach-Passwort bleibt das Postfach unverändert, Beszel wird eingetragen
+    v2 = FalscheVerbindung({}, {"/opt/verwaltung/.env": ENV})
+    r = api_mit({"1.2.3.4": v2}).einstellungen_speichern(dict(ZUGANG, SMTP_HOST="anders", BESZEL_TOKEN="tok"))
+    assert r["ok"] and "SMTP_HOST=\n" in v2.dateien["/opt/verwaltung/.env"] and "BESZEL_TOKEN=tok" in v2.dateien[
+        "/opt/verwaltung/.env"]
+    assert not api.einstellungen_speichern(dict(ZUGANG))["ok"]
+
+
+def test_api_fingerabdruck_und_sperre():
+    class Wechsel(FalscheVerbindung):
+        def __enter__(self):
+            raise kern.FingerabdruckFehler("anders", "1.2.3.4", None)
+    api = api_mit({"1.2.3.4": Wechsel()})
+    r = api.test_email(ZUGANG)
+    assert not r["ok"] and r["fingerabdruck"] == "1.2.3.4"
+    api._sperre.acquire()
+    assert "läuft schon" in api.test_email(ZUGANG)["fehler"]
+    api._sperre.release()
+
+
+def test_api_ausgabe_kommt_im_fenster_an():
+    class FensterAttrappe:
+        def __init__(self):
+            self.js = []
+
+        def evaluate_js(self, js):
+            self.js.append(js)
+    v = FalscheVerbindung({"plattform-einrichten.sh": AUSGABE}, {"/opt/verwaltung/.env": ENV})
+    api = api_mit({"1.2.3.4": v})
+    api._fenster = FensterAttrappe()
+    api.plattform_einrichten(dict(ZUGANG))
+    alles = "".join(api._fenster.js)
+    assert alles.startswith("ablaufZeilen(") and "https://verwaltung.example.de" in alles

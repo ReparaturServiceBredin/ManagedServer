@@ -23,7 +23,9 @@ def selbsttest(ergebnis_datei=None):
         from cryptography.hazmat.primitives.asymmetric import ed25519
         ed25519.Ed25519PrivateKey.generate()
         import tkinter  # noqa: F401
-        from . import oberflaeche  # noqa: F401
+        import webview  # noqa: F401
+        from . import fenster, oberflaeche  # noqa: F401
+        assert "/*SKRIPT*/" not in fenster.seite() and "Server-Verwaltung" in fenster.seite()
         kern.daten_ordner()
         meldungen.append(f"OK {VERSION} paramiko {paramiko.__version__}")
         code = 0
@@ -49,12 +51,17 @@ def _zusatz(liste):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
-        from . import oberflaeche
-        oberflaeche.starten()
+        try:
+            from . import fenster
+            fenster.starten()
+        except Exception:  # noqa: BLE001 – z. B. WebView2 fehlt: einfaches Fenster als Ersatz
+            from . import oberflaeche
+            oberflaeche.starten()
         return 0
     p = argparse.ArgumentParser(prog="assistent", description="Einrichtungs-Assistent Server-Verwaltung")
     p.add_argument("--selbsttest", action="store_true")
     p.add_argument("--ergebnis", help="Ergebnis des Selbsttests in diese Datei schreiben")
+    p.add_argument("--fensterpruefung", help="Fenster öffnen, prüfen, Ergebnis in diese Datei schreiben, schließen")
     p.add_argument("--version", action="version", version=VERSION)
     sub = p.add_subparsers(dest="befehl")
 
@@ -82,6 +89,10 @@ def main(argv=None):
     a = p.parse_args(argv)
     if a.selbsttest:
         return selbsttest(a.ergebnis)
+    if a.fensterpruefung:
+        from . import fenster
+        fenster.starten(pruefen=a.fensterpruefung)
+        return 0
     try:
         if a.befehl == "plattform":
             with _verbindung(a.ip, a.benutzer, a.schluessel, "PLATTFORM_PASSWORT") as v:

@@ -82,7 +82,7 @@ Danach: Einrichtungsskript, GitHub Actions, EINRICHTUNG.md.
 
 ## 5. Umsetzung und Entscheidungen (Abschlussbericht)
 
-Alle drei Ausbaustufen sind umgesetzt, getestet (78 automatische Tests + Ende-zu-Ende-Test in GitHub Actions auf
+Alle drei Ausbaustufen sind umgesetzt, getestet (84 automatische Tests + Ende-zu-Ende-Test in GitHub Actions auf
 frischem Ubuntu 24.04 + Bau und Prüfung der Windows-EXE auf frischem Windows) und in [EINRICHTUNG.md](EINRICHTUNG.md) beschrieben.
 
 Selbst getroffene Entscheidungen (wo die Vorgabe offen war):
@@ -109,7 +109,7 @@ Selbst getroffene Entscheidungen (wo die Vorgabe offen war):
 | Zugriffs-/Messdaten | Zugriffszähler 90 Tage, Messwerte nur aktueller Stand (Verlauf in Beszel) | schlank |
 | Push-Nachrichten | nicht umgesetzt, Schnittstelle vorbereitet (`plattform/benachrichtigung.py`, z. B. ntfy) | Vorgabe „später evtl.“ |
 | Weitere Anbieter/Terraform | nicht umgesetzt; Spalte `anbieter` je Server und Schnittstelle `plattform/anbieter/` | Vorgabe „vorsehen, nicht umsetzen“ |
-| Einrichtung vom PC aus | Windows-EXE „Einrichtungs-Assistent“ (Python/tkinter, mit PyInstaller in GitHub Actions gebaut, Download unter Releases). Sie meldet sich per SSH mit dem Root-Passwort aus dem IONOS-Kundenbereich an und führt dieselben Skripte aus wie die Anleitung | nur der Betreiber-PC hat (vorübergehend) SSH-Zugang; die Plattform selbst bekommt keinen Zugang zu den Kundenservern. Passwörter werden nicht gespeichert, SSH-Fingerabdrücke schon (Warnung bei Änderung) |
+| Einrichtung vom PC aus | Windows-EXE „Einrichtungs-Assistent“ (Python; Oberfläche in HTML im Design der Plattform über WebView2/pywebview, tkinter als Ersatz; mit PyInstaller in GitHub Actions gebaut, Download unter Releases). Sie meldet sich per SSH mit dem Root-Passwort aus dem IONOS-Kundenbereich an und führt dieselben Skripte aus wie die Anleitung | nur der Betreiber-PC hat (vorübergehend) SSH-Zugang; die Plattform selbst bekommt keinen Zugang zu den Kundenservern. Passwörter werden nicht gespeichert, SSH-Fingerabdrücke schon (Warnung bei Änderung) |
 | Kundenserver-Test in CI | Attrappe (`ci/kunde-attrappe/`) statt der echten Buchhaltung | das Buchhaltungs-Repository wird nur gelesen, nicht verändert; Attrappe bildet Befehle, Dateien und Ausgaben nach |
 
 Offene Punkte / Grenzen:
