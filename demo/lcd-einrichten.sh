@@ -12,7 +12,22 @@ DATEI=/etc/caddy/lcd-demo.caddy
 ZEILE="import $DATEI"
 
 [ "$(id -u)" = 0 ] || { echo "Bitte als root ausführen."; exit 1; }
-if [ ! -f "$C" ] || ! command -v caddy >/dev/null; then echo "Caddy (/etc/caddy/Caddyfile) fehlt auf diesem Server."; exit 1; fi
+# Kein Webserver vorhanden (leerer Server)? Dann Caddy installieren – lcd-entfernen.sh nimmt ihn wieder mit.
+if ! command -v caddy >/dev/null || [ ! -f "$C" ]; then
+  if command -v ss >/dev/null && ss -ltn | grep -qE ':(80|443) '; then
+    echo "Port 80/443 ist von einem anderen Programm belegt – abgebrochen, nichts geändert."; ss -ltnp | grep -E ':(80|443) '; exit 1
+  fi
+  echo "Installiere den Webserver Caddy …"
+  apt-get -o DPkg::Lock::Timeout=600 update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq caddy >/dev/null
+  install -d /etc/caddy
+  printf '# Webserver (von lcd-einrichten.sh installiert)\n' > "$C"
+  echo "caddy" > /etc/caddy/.von-lcd-demo
+  if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
+    ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; echo "ufw" >> /etc/caddy/.von-lcd-demo
+  fi
+  systemctl enable --now caddy >/dev/null 2>&1 || true
+fi
 
 IP=$(curl -4 -fsS --max-time 10 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
 ADRESSE="${ADRESSE:-lcd-demo.$(echo "$IP" | tr . -).sslip.io}"
@@ -44,7 +59,7 @@ if ! caddy validate --config "$C" --adapter caddyfile >/dev/null 2>&1; then
   caddy validate --config "$C" --adapter caddyfile 2>&1 | tail -3 || true
   exit 1
 fi
-systemctl reload caddy
+systemctl reload caddy || systemctl restart caddy
 
 printf 'Warte auf das HTTPS-Zertifikat '
 for _ in $(seq 1 30); do
@@ -53,3 +68,4 @@ for _ in $(seq 1 30); do
 done
 echo
 echo "Eingerichtet, aber HTTPS antwortet noch nicht (meist in ein paar Minuten). Link: https://$ADRESSE/"
+echo "Klappt es auch nach 10 Minuten nicht: In der IONOS-Firewall des Servers Port 80 und 443 freigeben."
