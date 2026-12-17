@@ -1,0 +1,4 @@
+logo-rund-gelb.png
+logo-lcd-schrift.png
+logo-quer.png
+logo-rund-grau.png
